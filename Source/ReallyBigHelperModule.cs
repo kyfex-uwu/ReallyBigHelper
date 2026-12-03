@@ -48,7 +48,7 @@ public class ReallyBigHelperModule : EverestModule {
         
         if(hasCollabUtils2) CollabUtilsCompat.Load();
         if (hasMultiheart) MHHFeatures.Load();
-        if(hasPlatinum) PlatinumCompat.Load();
+        // if(hasPlatinum) PlatinumCompat.Load();
     }
 
     public override void Unload() {
@@ -68,7 +68,7 @@ public class ReallyBigHelperModule : EverestModule {
         
         if(hasCollabUtils2) CollabUtilsCompat.Unload();
         if (hasMultiheart) MHHFeatures.Unload();
-        if(hasPlatinum) PlatinumCompat.Unload();
+        // if(hasPlatinum) PlatinumCompat.Unload();
     }
 
     private static void AreaDataOnLoad(On.Celeste.AreaData.orig_Load orig) {

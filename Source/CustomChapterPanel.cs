@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using Celeste.Mod.Meta;
 using Microsoft.Xna.Framework;
+using Mono.Cecil.Cil;
 using Monocle;
 using MonoMod.Cil;
 using MonoMod.RuntimeDetour;
@@ -420,6 +421,22 @@ public class CustomChapterPanel {
 
     private static void renderMixin(ILContext ctx) {
         var cursor = new ILCursor(ctx);
+        
+        cursor.GotoNext(MoveType.Before,
+                instr => instr.MatchStloc(2));
+        {
+            cursor.Emit(OpCodes.Ldarg_0);
+            cursor.Emit(OpCodes.Ldc_I4_1);
+            cursor.EmitDelegate(reskinCard);
+        }
+
+        cursor.GotoNext(MoveType.Before,
+                instr => instr.MatchStloc(3));
+        {
+            cursor.Emit(OpCodes.Ldarg_0);
+            cursor.Emit(OpCodes.Ldc_I4_0);
+            cursor.EmitDelegate(reskinCard);
+        }
 
         cursor.GotoNext(MoveType.Before, instr =>
             instr.Next.Next.MatchLdfld<OuiChapterPanel>("strawberries"));
@@ -509,10 +526,12 @@ public class CustomChapterPanel {
                 var realStrawbCount = self.strawberries.Amount;
                 var realStrawbOutOf = self.strawberries.OutOf;
                 var realDeathCount = self.deaths.Amount;
+                var realDeathIcon = self.deaths.icon;
 
                 var berries = getBerryList(self, option, out int berryCount);
                 self.strawberries.Amount = berryCount;
                 self.strawberries.OutOf = berries.Length;
+                self.deaths.icon = GFX.Gui[option.position.deathIcon];
                 self.deaths.Amount = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID)
                     .getDeaths(option.position.allIds().ToList().FindAll(id => id>=0));
                 self.deaths.flashTimer = 0;
@@ -521,6 +540,7 @@ public class CustomChapterPanel {
                 self.strawberries.Amount = realStrawbCount;
                 self.strawberries.OutOf = realStrawbOutOf;
                 self.deaths.Amount = realDeathCount;
+                self.deaths.icon = realDeathIcon;
 
                 break;
             case CheckpointMetadata.DisplayType.PREVIEW:
@@ -537,6 +557,7 @@ public class CustomChapterPanel {
                 break;
         }
     }
+
     private static bool CustomRender(bool orig, OuiChapterPanel self) {
         if (self.options.Count == 0 || !(self.options[0] is CustomCheckpointOption)) {
             self.strawberries.Amount = self.DisplayedStats.Modes[(int) self.Area.Mode].TotalStrawberries;
@@ -564,6 +585,26 @@ public class CustomChapterPanel {
         }
 
         return false;//dont render
+    }
+
+    private static MTexture reskinCard(MTexture orig, OuiChapterPanel self, bool top)
+    {
+        if(self.options[self.option] is CustomCheckpointOption option)
+        {
+            var berryData = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID).specialBerryData;
+            foreach(PanelStyle style in option.position.PanelColor)
+            {
+                foreach(int id in option.position.allIds())
+                {
+                    if(berryData.TryGetValue(id, out var special) && special.Contains(style.type))
+                    {
+                        return GFX.Gui[top ? style.topTexture : style.texture];
+                    }
+                }
+            }
+            return GFX.Gui[top ? "areaselect/cardtop" : "areaselect/card"];
+        }
+        return orig;
     }
 
     private static void customHeartUpdate(On.Celeste.OuiChapterPanel.orig_Update orig, OuiChapterPanel self) {
