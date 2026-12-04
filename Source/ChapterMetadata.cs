@@ -85,7 +85,7 @@ public class ChapterMeta : CheckpointMetadata {
     }
     
     public MapMetaCompleteScreen GetCompleteScreen(string name) {
-        return this.EndScreens.TryGetValue(name, out var screen) ? screen : null;
+        return (this.EndScreens?.TryGetValue(name, out var screen) ?? false) ? screen : null;
     }
 }
 public class CheckpointMetadata {
@@ -411,11 +411,6 @@ public class CheckpointMetadata {
                 
                 position = this
             };
-            
-            if(this.PanelColor.Count > 0)
-            {
-                Logger.Warn("RBHLenore", $"{id} {text}");
-            }
             return this.customOption;
         }
 

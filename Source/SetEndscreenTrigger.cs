@@ -1,3 +1,4 @@
+using System;
 using Celeste.Mod.Entities;
 using Celeste.Mod.Meta;
 using Microsoft.Xna.Framework;
@@ -17,8 +18,7 @@ public class SetEndscreenTrigger : Trigger {
     public static readonly string customEndscreenName = "ReallyBigHelper_customEndscreenName";
     
     private static void setCustomEndScreen(Level level, string name) {
-        var data = DynamicData.For(level.Session);
-        data.Set(customEndscreenName, name);
+        ReallyBigHelperModule.Session.currentEndscreen = name;
     }
     
     public override void OnEnter(Player player) {
@@ -32,12 +32,11 @@ public class SetEndscreenTrigger : Trigger {
     
     public static void Load() {
         IL.Celeste.LevelExit.playCustomCompleteScreenMusic += customMusic;
-        IL.Celeste.LevelExit.LoadCompleteThread += customMetaInject;
+        On.Celeste.LevelExit.LoadCompleteThread += customMetaInject;
     }
-
     public static void Unload() {
         IL.Celeste.LevelExit.playCustomCompleteScreenMusic -= customMusic;
-        IL.Celeste.LevelExit.LoadCompleteThread -= customMetaInject;
+        On.Celeste.LevelExit.LoadCompleteThread -= customMetaInject;
     }
 
     private static void customMusic(ILContext ctx) {
@@ -51,7 +50,7 @@ public class SetEndscreenTrigger : Trigger {
     }
 
     private static MapMetaCompleteScreen getCompleteScreen(LevelExit self) {
-        var customEndScreen = DynamicData.For(self.session).Get(customEndscreenName) as string;
+        var customEndScreen = ReallyBigHelperModule.Session.currentEndscreen;
         if (!ReallyBigHelperModule.chapterData.TryGetValue(self.session.Area.SID, out var meta) ||
             (int) self.session.Area.Mode >= meta.Length || customEndScreen == null) return null;
 
@@ -65,31 +64,15 @@ public class SetEndscreenTrigger : Trigger {
         return completeScreen.MusicBySide ?? orig;
     }
 
-    private static void customMetaInject(ILContext ctx) {
-        var cursor = new ILCursor(ctx);
-        
-        /*
-         * IL_000e: ldfld        class Celeste.Mod.Meta.MapMeta Celeste.AreaData::Meta
-           IL_0013: dup
+    private static void customMetaInject(On.Celeste.LevelExit.orig_LoadCompleteThread orig, LevelExit self)
+    {
+        if(ReallyBigHelperModule.Session.currentEndscreen == null)
+            return;
 
-           IL_0014: brtrue.s     IL_001a
-           IL_0016: pop
-           IL_0017: ldnull
-           IL_0018: br.s         IL_001f
-           IL_001a: callvirt     instance class Celeste.Mod.Meta.MapMetaCompleteScreen Celeste.Mod.Meta.MapMeta::get_CompleteScreen()
-           IL_001f: dup
-         */
-        //IL_000e: ldfld        class Celeste.Mod.Meta.MapMeta Celeste.AreaData::Meta
-        cursor.GotoNext(instr => instr.MatchLdfld<AreaData>("Meta"));
-        cursor.GotoNext(MoveType.After, instr => instr.MatchLdnull());
-        cursor.EmitLdarg0();
-        cursor.EmitDelegate(getCustomMeta);
-            
-        cursor.GotoNext(MoveType.After, instr => instr.MatchCallvirt<MapMeta>("get_CompleteScreen"));
-        cursor.EmitLdarg0();
-        cursor.EmitDelegate(getCustomMeta);
-    }
-    private static MapMetaCompleteScreen getCustomMeta(MapMetaCompleteScreen orig, LevelExit self) {
-        return getCompleteScreen(self) ?? orig;
+        AreaData area = AreaData.Get(self.session);
+        MapMetaCompleteScreen old = area.Meta.CompleteScreen;
+        area.Meta.CompleteScreen = getCompleteScreen(self);
+        orig(self);
+        area.Meta.CompleteScreen = old;
     }
 }

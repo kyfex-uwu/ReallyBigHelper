@@ -1,0 +1,37 @@
+Theme:
+    easy:
+        tabColor: 5dde75
+    checkpoint:
+        tabColor: decb5f
+    hard:
+        tabColor: de5f6c
+    TowerCollab/transition:
+        tabColor: afafaf
+EndScreens:
+  blue:
+      Atlas: "Endscreens/ReallyBigHelper/Blue"
+      Start: [0.0, 0.0]
+      Center: [0.0, 0.0]
+      Offset: [0.0, 0.0]
+      Layers:
+        - Type: "layer"
+          Images: ["screen"]
+          Position: [0.0, 0.0]
+          Scroll: [0.0]
+  red:
+      Atlas: "Endscreens/ReallyBigHelper/Red"
+      Start: [0.0, 0.0]
+      Center: [0.0, 0.0]
+      Offset: [0.0, 0.0]
+      Layers:
+        - Type: "layer"
+          Images: ["screen"]
+          Position: [0.0, 0.0]
+          Scroll: [0.0]
+Chapters:
+  - id: 1
+    text: AAAA
+    icon: easy
+  - id: 2
+    text: arrrgh
+    icon: hard
