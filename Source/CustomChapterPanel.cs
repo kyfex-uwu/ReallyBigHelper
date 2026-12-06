@@ -42,8 +42,29 @@ public class CustomChapterPanel {
             typeof(OuiChapterPanel).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
             updateMixin));
         hooks.Add(new ILHook(
+            typeof(Overworld).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
+            blockMaddyReset));
+        hooks.Add(new ILHook(
             typeof(OuiChapterPanel).GetMethod("orig_DrawCheckpoint", BindingFlags.NonPublic | BindingFlags.Instance),
             drawCheckpointMixin));
+    }
+
+    private static void blockMaddyReset(ILContext il)
+    {
+        ILCursor c = new ILCursor(il);
+        c.GotoNext(MoveType.Before, i => i.MatchStloc0());
+        c.Emit(OpCodes.Ldarg_0);
+        c.EmitDelegate(tryBlockMaddy);
+    }
+
+    private static Vector3 tryBlockMaddy(Vector3 orig, Overworld self)
+    {
+        if(self.lastArea >= 0 && self.lastArea < AreaData.Areas.Count) {
+            if(ReallyBigHelperModule.chapterData.TryGetValue(AreaData.Areas[self.lastArea].SID, out var meta) && meta.Length > 0) {
+                return Vector3.Zero;
+            }
+        }
+        return orig;
     }
 
     public static void Unload() {
@@ -383,7 +404,7 @@ public class CustomChapterPanel {
             }
             else {
                 currentMountain = null;
-                self.Overworld.Maddy.Hide();
+                // self.Overworld.Maddy.Hide();
             }
             
             //--
