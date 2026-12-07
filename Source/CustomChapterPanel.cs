@@ -49,6 +49,20 @@ public class CustomChapterPanel {
             drawCheckpointMixin));
     }
 
+    public static void Unload() {
+        On.Celeste.OuiChapterPanel.SwapRoutine -= swapMixin;
+        On.Celeste.OuiChapterPanel.Start -= startMixin;
+        On.Celeste.OuiChapterPanel.Leave -= leaveMixin;
+        IL.Celeste.OuiChapterPanel.Render -= renderMixin;
+        On.Celeste.OuiChapterPanel.GetModeHeight -= getHeightMixin;
+        On.Celeste.OuiChapterPanel.Update -= customHeartUpdate;
+        On.Celeste.OuiChapterPanel.StartRoutine -= customStartRoutine;
+        On.Celeste.LevelEnter.Go -= customLevelEnter;
+        IL.Celeste.Maddy3D.SetRunAnim -= textureMixin;
+
+        foreach(var hook in hooks) hook.Dispose();
+    }
+
     private static void blockMaddyReset(ILContext il)
     {
         ILCursor c = new ILCursor(il);
@@ -65,20 +79,6 @@ public class CustomChapterPanel {
             }
         }
         return orig;
-    }
-
-    public static void Unload() {
-        On.Celeste.OuiChapterPanel.SwapRoutine -= swapMixin;
-        On.Celeste.OuiChapterPanel.Start -= startMixin;
-        On.Celeste.OuiChapterPanel.Leave -= leaveMixin;
-        IL.Celeste.OuiChapterPanel.Render -= renderMixin;
-        On.Celeste.OuiChapterPanel.GetModeHeight -= getHeightMixin;
-        On.Celeste.OuiChapterPanel.Update -= customHeartUpdate;
-        On.Celeste.OuiChapterPanel.StartRoutine -= customStartRoutine;
-        On.Celeste.LevelEnter.Go -= customLevelEnter;
-        IL.Celeste.Maddy3D.SetRunAnim -= textureMixin;
-
-        foreach(var hook in hooks) hook.Dispose();
     }
 
     public static bool canShowCheckpoint(AreaKey area, List<string> names, int index) {
@@ -260,14 +260,14 @@ public class CustomChapterPanel {
         // IL_0240: ldloc.1      // checkpointRotation
         // IL_0241: ldc.r4       1
         // IL_0246: call         valuetype [FNA]Microsoft.Xna.Framework.Vector2 Monocle.Calc::AngleToVector(float32, float32)
-        cursor.GotoNext(MoveType.Before,
+        cursor.GotoNext(MoveType.After,
             instr => instr.MatchLdloc1(),
             instr => instr.MatchLdcR4(1),
             instr => instr.MatchCall("Monocle.Calc", "AngleToVector"));
         cursor.EmitLdarg2();
         cursor.EmitLdarg0();
-        cursor.EmitLdloc(7);
-        cursor.EmitLdloc(8);
+        cursor.EmitLdloca(7);
+        cursor.EmitLdloca(8);
         cursor.EmitDelegate(polaroidReplaceBerries);
         
         // IL_0292: ldfld        int32 Celeste.AreaData::CassetteCheckpointIndex
@@ -311,6 +311,7 @@ public class CustomChapterPanel {
         positions[self].selected = true;
         storedFakeSwap.Add(self);//to counteract the swapping back
         prevOption = positions.TryGetValue(self, out var pos) ? pos : null;
+        Logger.Warn("RBHLenore", $"{prevOption.customOption} null?");
         Audio.Play("event:/ui/world_map/chapter/level_select");
         self.Swap();
     }
@@ -368,8 +369,12 @@ public class CustomChapterPanel {
     }
 
     private static void setPrevOption(OuiChapterPanel self) {
-        if (positions.TryGetValue(self, out var pos))
-            prevOption = pos.Chapters[self.option];
+        if (positions.TryGetValue(self, out var pos)) {
+            // Changed because the old one crashed when not all checkpoints were unlocked
+            Logger.Warn("RBHLenore", $"{self.option}");
+            int i = (self.checkpoints[self.option] as CustomCheckpointOption).chapterIndex;
+            prevOption = pos.Chapters.FirstOrDefault(c => c.id == i);
+        }
     }   
     private static void interceptBack(OuiChapterPanel self) {
         if (positions.ContainsKey(self) && positions[self].parent != null){
