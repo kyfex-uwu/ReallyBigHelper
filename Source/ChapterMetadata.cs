@@ -388,8 +388,9 @@ public class CheckpointMetadata {
 
         public CustomCheckpointOption customOption;
         public CustomCheckpointOption getOption(OuiChapterPanel holder, string textLabel, string roomName, List<string> allNames) {
-            if (this.customOption != null) return this.customOption;
+            if (this.customOption != null && CustomChapterPanel.optionsCorrect.Contains(this)) return this.customOption;
             
+            CustomChapterPanel.optionsCorrect.Add(this);
             this.customOption = new CustomCheckpointOption {
                 Bg = this.tab,
                 Icon = this.icon,

@@ -16,6 +16,7 @@ namespace Celeste.Mod.ReallyBigHelper;
 public class CustomChapterPanel {
     public static readonly Dictionary<OuiChapterPanel, CheckpointMetadata.Final> positions = new();
     public static readonly HashSet<OuiChapterPanel> storedFakeSwap = new();
+    public static readonly HashSet<CheckpointMetadata.Final> optionsCorrect = [];
 
     private static List<ILHook> hooks = new();
 
@@ -311,13 +312,14 @@ public class CustomChapterPanel {
         positions[self].selected = true;
         storedFakeSwap.Add(self);//to counteract the swapping back
         prevOption = positions.TryGetValue(self, out var pos) ? pos : null;
-        Logger.Warn("RBHLenore", $"{prevOption.customOption} null?");
         Audio.Play("event:/ui/world_map/chapter/level_select");
         self.Swap();
     }
 
     private static IEnumerator leaveMixin(On.Celeste.OuiChapterPanel.orig_Leave orig, OuiChapterPanel self, Oui next) {
         positions.Remove(self);
+        prevOption = null;
+        optionsCorrect.Clear();
         return orig(self, next);
     }
 
@@ -371,7 +373,6 @@ public class CustomChapterPanel {
     private static void setPrevOption(OuiChapterPanel self) {
         if (positions.TryGetValue(self, out var pos)) {
             // Changed because the old one crashed when not all checkpoints were unlocked
-            Logger.Warn("RBHLenore", $"{self.option}");
             int i = (self.checkpoints[self.option] as CustomCheckpointOption).chapterIndex;
             prevOption = pos.Chapters.FirstOrDefault(c => c.id == i);
         }
