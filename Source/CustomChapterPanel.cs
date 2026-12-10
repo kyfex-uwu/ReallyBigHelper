@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using Celeste.Mod.Meta;
 using Microsoft.Xna.Framework;
+using Mono.Cecil.Cil;
 using Monocle;
 using MonoMod.Cil;
 using MonoMod.RuntimeDetour;
@@ -15,6 +16,7 @@ namespace Celeste.Mod.ReallyBigHelper;
 public class CustomChapterPanel {
     public static readonly Dictionary<OuiChapterPanel, CheckpointMetadata.Final> positions = new();
     public static readonly HashSet<OuiChapterPanel> storedFakeSwap = new();
+    public static readonly HashSet<CheckpointMetadata.Final> optionsCorrect = [];
 
     private static List<ILHook> hooks = new();
 
@@ -41,6 +43,9 @@ public class CustomChapterPanel {
             typeof(OuiChapterPanel).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
             updateMixin));
         hooks.Add(new ILHook(
+            typeof(Overworld).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
+            blockMaddyReset));
+        hooks.Add(new ILHook(
             typeof(OuiChapterPanel).GetMethod("orig_DrawCheckpoint", BindingFlags.NonPublic | BindingFlags.Instance),
             drawCheckpointMixin));
     }
@@ -57,6 +62,24 @@ public class CustomChapterPanel {
         IL.Celeste.Maddy3D.SetRunAnim -= textureMixin;
 
         foreach(var hook in hooks) hook.Dispose();
+    }
+
+    private static void blockMaddyReset(ILContext il)
+    {
+        ILCursor c = new ILCursor(il);
+        c.GotoNext(MoveType.Before, i => i.MatchStloc0());
+        c.Emit(OpCodes.Ldarg_0);
+        c.EmitDelegate(tryBlockMaddy);
+    }
+
+    private static Vector3 tryBlockMaddy(Vector3 orig, Overworld self)
+    {
+        if(self.lastArea >= 0 && self.lastArea < AreaData.Areas.Count) {
+            if(ReallyBigHelperModule.chapterData.TryGetValue(AreaData.Areas[self.lastArea].SID, out var meta) && meta.Length > 0) {
+                return Vector3.Zero;
+            }
+        }
+        return orig;
     }
 
     public static bool canShowCheckpoint(AreaKey area, List<string> names, int index) {
@@ -238,14 +261,14 @@ public class CustomChapterPanel {
         // IL_0240: ldloc.1      // checkpointRotation
         // IL_0241: ldc.r4       1
         // IL_0246: call         valuetype [FNA]Microsoft.Xna.Framework.Vector2 Monocle.Calc::AngleToVector(float32, float32)
-        cursor.GotoNext(MoveType.Before,
+        cursor.GotoNext(MoveType.After,
             instr => instr.MatchLdloc1(),
             instr => instr.MatchLdcR4(1),
             instr => instr.MatchCall("Monocle.Calc", "AngleToVector"));
         cursor.EmitLdarg2();
         cursor.EmitLdarg0();
-        cursor.EmitLdloc(7);
-        cursor.EmitLdloc(8);
+        cursor.EmitLdloca(7);
+        cursor.EmitLdloca(8);
         cursor.EmitDelegate(polaroidReplaceBerries);
         
         // IL_0292: ldfld        int32 Celeste.AreaData::CassetteCheckpointIndex
@@ -295,6 +318,8 @@ public class CustomChapterPanel {
 
     private static IEnumerator leaveMixin(On.Celeste.OuiChapterPanel.orig_Leave orig, OuiChapterPanel self, Oui next) {
         positions.Remove(self);
+        prevOption = null;
+        optionsCorrect.Clear();
         return orig(self, next);
     }
 
@@ -346,8 +371,11 @@ public class CustomChapterPanel {
     }
 
     private static void setPrevOption(OuiChapterPanel self) {
-        if (positions.TryGetValue(self, out var pos))
-            prevOption = pos.Chapters[self.option];
+        if (positions.TryGetValue(self, out var pos)) {
+            // Changed because the old one crashed when not all checkpoints were unlocked
+            int i = (self.checkpoints[self.option] as CustomCheckpointOption).chapterIndex;
+            prevOption = pos.Chapters.FirstOrDefault(c => c.id == i);
+        }
     }   
     private static void interceptBack(OuiChapterPanel self) {
         if (positions.ContainsKey(self) && positions[self].parent != null){
@@ -382,7 +410,7 @@ public class CustomChapterPanel {
             }
             else {
                 currentMountain = null;
-                self.Overworld.Maddy.Hide();
+                // self.Overworld.Maddy.Hide();
             }
             
             //--
@@ -420,6 +448,22 @@ public class CustomChapterPanel {
 
     private static void renderMixin(ILContext ctx) {
         var cursor = new ILCursor(ctx);
+        
+        cursor.GotoNext(MoveType.Before,
+                instr => instr.MatchStloc(2));
+        {
+            cursor.Emit(OpCodes.Ldarg_0);
+            cursor.Emit(OpCodes.Ldc_I4_1);
+            cursor.EmitDelegate(reskinCard);
+        }
+
+        cursor.GotoNext(MoveType.Before,
+                instr => instr.MatchStloc(3));
+        {
+            cursor.Emit(OpCodes.Ldarg_0);
+            cursor.Emit(OpCodes.Ldc_I4_0);
+            cursor.EmitDelegate(reskinCard);
+        }
 
         cursor.GotoNext(MoveType.Before, instr =>
             instr.Next.Next.MatchLdfld<OuiChapterPanel>("strawberries"));
@@ -509,10 +553,12 @@ public class CustomChapterPanel {
                 var realStrawbCount = self.strawberries.Amount;
                 var realStrawbOutOf = self.strawberries.OutOf;
                 var realDeathCount = self.deaths.Amount;
+                var realDeathIcon = self.deaths.icon;
 
                 var berries = getBerryList(self, option, out int berryCount);
                 self.strawberries.Amount = berryCount;
                 self.strawberries.OutOf = berries.Length;
+                self.deaths.icon = GFX.Gui[option.position.deathIcon];
                 self.deaths.Amount = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID)
                     .getDeaths(option.position.allIds().ToList().FindAll(id => id>=0));
                 self.deaths.flashTimer = 0;
@@ -521,6 +567,7 @@ public class CustomChapterPanel {
                 self.strawberries.Amount = realStrawbCount;
                 self.strawberries.OutOf = realStrawbOutOf;
                 self.deaths.Amount = realDeathCount;
+                self.deaths.icon = realDeathIcon;
 
                 break;
             case CheckpointMetadata.DisplayType.PREVIEW:
@@ -537,6 +584,7 @@ public class CustomChapterPanel {
                 break;
         }
     }
+
     private static bool CustomRender(bool orig, OuiChapterPanel self) {
         if (self.options.Count == 0 || !(self.options[0] is CustomCheckpointOption)) {
             self.strawberries.Amount = self.DisplayedStats.Modes[(int) self.Area.Mode].TotalStrawberries;
@@ -564,6 +612,26 @@ public class CustomChapterPanel {
         }
 
         return false;//dont render
+    }
+
+    private static MTexture reskinCard(MTexture orig, OuiChapterPanel self, bool top)
+    {
+        if(self.options[self.option] is CustomCheckpointOption option)
+        {
+            var berryData = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID).specialBerryData;
+            foreach(PanelStyle style in option.position.PanelColor)
+            {
+                foreach(int id in option.position.allIds())
+                {
+                    if(berryData.TryGetValue(id, out var special) && special.Contains(style.type))
+                    {
+                        return GFX.Gui[top ? style.topTexture : style.texture];
+                    }
+                }
+            }
+            return GFX.Gui[top ? "areaselect/cardtop" : "areaselect/card"];
+        }
+        return orig;
     }
 
     private static void customHeartUpdate(On.Celeste.OuiChapterPanel.orig_Update orig, OuiChapterPanel self) {

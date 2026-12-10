@@ -59,6 +59,14 @@ public class ThemeData {
     }
 }
 
+public class PanelStyle
+{
+    public ReallyBigHelperSaveData.SpecialBerryType type;
+    public string texture;
+    public string topTexture;
+}
+
+
 public class ChapterMeta : CheckpointMetadata {
     public Dictionary<string, ThemeData> Theme;
     public Dictionary<string, MapMetaCompleteScreen> EndScreens;
@@ -77,7 +85,7 @@ public class ChapterMeta : CheckpointMetadata {
     }
     
     public MapMetaCompleteScreen GetCompleteScreen(string name) {
-        return this.EndScreens.TryGetValue(name, out var screen) ? screen : null;
+        return (this.EndScreens?.TryGetValue(name, out var screen) ?? false) ? screen : null;
     }
 }
 public class CheckpointMetadata {
@@ -86,12 +94,15 @@ public class CheckpointMetadata {
     
     public List<CheckpointMetadata> Chapters = new();
     private string iconName;
+    public string deathIcon;
     public int id = -1;
     public string text;
     public MapMetaMountain Mountain;
 
     public string MHH_HeartID = null;
     public string MHH_HeartXMLPath = null;
+
+    public List<PanelStyle> PanelColor = [];
 
     private Color? _tabColor;
     public string tabColor {
@@ -146,7 +157,7 @@ public class CheckpointMetadata {
             }
         }
     }
-    
+
     public List<string> flags = new();
 
     public class SpecialBerryIdentifier {
@@ -262,14 +273,39 @@ public class CheckpointMetadata {
         if (this.Chapters.Count > 0) this.id = -1;
 
         foreach (var chapter in this.Chapters) chapter.Cleanup(root);
+        foreach(PanelStyle style in this.PanelColor)
+        {
+            style.texture ??= style.type switch
+            {
+                ReallyBigHelperSaveData.SpecialBerryType.SILVER => "CollabUtils2/chapterCard/card_silver",
+                ReallyBigHelperSaveData.SpecialBerryType.GOLD => "areaselect/card_golden",
+                _ => "areaselect/card"
+            };
+            if(style.texture == "areaselect/card") {
+                Logger.Warn("ReallyBigHelper", $"Assigning default card texture to PanelColor of type {style.type} in {text}");
+                continue;
+            }
+            if(style.topTexture == null)
+            {
+                string end = style.texture.Split('/')[^1];
+                if(end.StartsWith("card_"))
+                {
+                    style.topTexture = string.Concat(style.texture.AsSpan(0, style.texture.Length - end.Length), "cardtop_", end.AsSpan(5));
+                    continue;
+                }
+                style.topTexture = "areaselect/cardtop";
+                Logger.Warn("ReallyBigHelper", $"Assigning default card top texture to PanelColor of type {style.type} in {text}");
+            }
+        }
         this.cleaned = new Final(this._tabColor.Value, this._iconColor.Value,
             this._tab, this._icon,
             this.id, this.text, this._displayType,
             this.flags,
             new List<Final>(this.Chapters.Select(metadata => metadata.cleaned)),
             this.Mountain, this.MHH_HeartID, this.MHH_HeartXMLPath,
-            this.SpecialBerries,
-            this.HeartTexture, this.ShowHeartWhen ?? "heart");
+            this.SpecialBerries, this.HeartTexture,
+            this.ShowHeartWhen ?? "heart", this.PanelColor,
+            this.deathIcon);
         foreach (var chapter in this.Chapters) chapter.GiveParent(this.cleaned);
 
         return this.cleaned;
@@ -303,12 +339,15 @@ public class CheckpointMetadata {
         public Dictionary<string, MapMetaCompleteScreen> endScreens;
         public List<SpecialBerryIdentifier> specialBerries;
 
+        public List<PanelStyle> PanelColor = [];
+
         public string heartTexture;
         public string showHeartWhen;
         
         public Final parent;
         public bool selected = false;
         public float transitionAmt = 0;
+        public string deathIcon;
 
         public MapMetaMountain GetMountain() {
             if (this.Mountain == null) {
@@ -326,7 +365,8 @@ public class CheckpointMetadata {
             List<Final> chapters, MapMetaMountain mountain,
             string mhhId, string mhhPath,
             List<SpecialBerryIdentifier> specialBerries,
-            string heartTexture, string showHeartWhen) {
+            string heartTexture, string showHeartWhen, List<PanelStyle> panelColor,
+            string deathIcon) {
             this.tabColor = tabColor;
             this.iconColor = iconColor;
             this.tab = tab;
@@ -342,12 +382,15 @@ public class CheckpointMetadata {
             this.specialBerries = specialBerries;
             this.heartTexture = heartTexture;
             this.showHeartWhen = showHeartWhen;
+            this.PanelColor = panelColor;
+            this.deathIcon = deathIcon ?? "collectables/skullBlue";
         }
 
         public CustomCheckpointOption customOption;
         public CustomCheckpointOption getOption(OuiChapterPanel holder, string textLabel, string roomName, List<string> allNames) {
-            if (this.customOption != null) return this.customOption;
+            if (this.customOption != null && CustomChapterPanel.optionsCorrect.Contains(this)) return this.customOption;
             
+            CustomChapterPanel.optionsCorrect.Add(this);
             this.customOption = new CustomCheckpointOption {
                 Bg = this.tab,
                 Icon = this.icon,
