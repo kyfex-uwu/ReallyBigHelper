@@ -376,12 +376,16 @@ public class CustomChapterPanel {
         cursor.EmitDelegate(interceptBack);
     }
 
+    // private static void setPrevOption(OuiChapterPanel self) {
+    //     if (positions.TryGetValue(self, out var pos)) {
+    //         // Changed because the old one crashed when not all checkpoints were unlocked
+    //         int i = (self.checkpoints[self.option] as CustomCheckpointOption).chapterIndex;
+    //         prevOption = pos.Chapters.FirstOrDefault(c => c.id == i);
+    //     }
+    // }   
     private static void setPrevOption(OuiChapterPanel self) {
-        if (positions.TryGetValue(self, out var pos)) {
-            // Changed because the old one crashed when not all checkpoints were unlocked
-            int i = (self.checkpoints[self.option] as CustomCheckpointOption).chapterIndex;
-            prevOption = pos.Chapters.FirstOrDefault(c => c.id == i);
-        }
+        if (positions.TryGetValue(self, out var pos))
+            prevOption = pos.Chapters[self.option];
     }   
     private static void interceptBack(OuiChapterPanel self) {
         if (positions.ContainsKey(self) && positions[self].parent != null){
