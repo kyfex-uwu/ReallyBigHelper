@@ -38,6 +38,8 @@ public class CustomChapterPanel {
         On.Celeste.OuiChapterPanel.StartRoutine += customStartRoutine;
         On.Celeste.LevelEnter.Go += customLevelEnter;
         IL.Celeste.Maddy3D.SetRunAnim += textureMixin;
+        On.Celeste.OuiChapterPanel.Enter += coverInit;
+        On.Celeste.OuiChapterPanel.IsStart += setRoot;
 
         hooks.Add(new ILHook(
             typeof(OuiChapterPanel).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
@@ -60,6 +62,8 @@ public class CustomChapterPanel {
         On.Celeste.OuiChapterPanel.StartRoutine -= customStartRoutine;
         On.Celeste.LevelEnter.Go -= customLevelEnter;
         IL.Celeste.Maddy3D.SetRunAnim -= textureMixin;
+        On.Celeste.OuiChapterPanel.Enter -= coverInit;
+        On.Celeste.OuiChapterPanel.IsStart -= setRoot;
 
         foreach(var hook in hooks) hook.Dispose();
     }
@@ -206,39 +210,41 @@ public class CustomChapterPanel {
         }
     }
 
-    private static bool[] getBerryList(OuiChapterPanel self, CustomCheckpointOption customOption, out int trueBerryCount) {
-        List<bool[]> flagArray = new();
-        //Dictionary<int, bool[]> flagArray = new();
+    private static bool[] getBerryList(OuiChapterPanel self, CheckpointMetadata.Final position, out int trueBerryCount) {
         var mode = (int) self.Area.Mode;
-        var subchapterIds = customOption.position.allIds().ToList().FindAll(id => id>=0);
+        var subchapterIds = position.allIds().ToList().FindAll(id => id>=0);
 
         ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID);
-        trueBerryCount = customOption.position.Chapters.Count > self.option
-            ? ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID)
-                .getSpecialCount(customOption.position.allIds().ToList())
-            : 0;
-        for(int i=0;i<subchapterIds.Count;i++) {
-            bool[] list = new bool[subchapterIds[i] != 0
-                ? self.Data.Mode[mode].Checkpoints[subchapterIds[i] - 1].Strawberries
-                : self.Data.Mode[mode].StartStrawberries];
-            flagArray.Add(list);
+        trueBerryCount = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID)
+            .getSpecialCount(position.allIds().ToList());
 
-            for (int i2 = 0; i2 < list.Length;i2++) {
+        var length = 0;
+        for (int i = 0; i < subchapterIds.Count; i++) {
+            length += subchapterIds[i] != 0
+                ? self.Data.Mode[mode].Checkpoints[subchapterIds[i] - 1].Strawberries
+                : self.Data.Mode[mode].StartStrawberries;
+        }
+
+        var berryList = new bool[length];
+        int index = 0;
+        for(int i=0;i<subchapterIds.Count;i++) {
+            length=subchapterIds[i] != 0
+                ? self.Data.Mode[mode].Checkpoints[subchapterIds[i] - 1].Strawberries
+                : self.Data.Mode[mode].StartStrawberries;
+
+            for (int i2 = 0; i2 < length;i2++) {
                 EntityData entityData = self.Data.Mode[mode].StrawberriesByCheckpoint[subchapterIds[i], i2]; // Changed from 0 to make the polaroid berries work correctly
                 foreach (EntityID strawberry in self.RealStats.Modes[mode].Strawberries) {
                     if (entityData != null && entityData.Level.Name == strawberry.Level &&
                         entityData.ID == strawberry.ID) {
                         trueBerryCount++;
-                        list[i2] = true;
+                        berryList[index] = true;
+                        break;
                     }
                 }
+
+                index++;
             }
-        }
-        var berryList = new bool[flagArray.Aggregate(0, (total, arr) => total + arr.Length)];
-        var index = 0;
-        foreach (var list in flagArray) {
-            list.CopyTo(berryList, index);
-            index += list.Length;
         }
 
         return berryList;
@@ -293,7 +299,7 @@ public class CustomChapterPanel {
     private static void polaroidReplaceBerries(OuiChapterPanel.Option option, OuiChapterPanel self,
         ref int length, ref bool[] strawberryArray) {
         if (!(option is CustomCheckpointOption customOption)) return;
-        strawberryArray = getBerryList(self, customOption, out int _);
+        strawberryArray = getBerryList(self, customOption.position, out int _);
         length = strawberryArray.Length;
     }
 
@@ -386,7 +392,7 @@ public class CustomChapterPanel {
         }
     }
     private static void updateMountain(OuiChapterPanel self) {
-        if (positions.TryGetValue(self, out var position)) {
+        if (positions.TryGetValue(self, out var position) || isRoot(self, ref position)) {
             if (storedFakeSwap.Contains(self)) return;
             var selected = self.options[self.option];
             
@@ -450,20 +456,21 @@ public class CustomChapterPanel {
         var cursor = new ILCursor(ctx);
         
         cursor.GotoNext(MoveType.Before,
-                instr => instr.MatchStloc(2));
-        {
-            cursor.Emit(OpCodes.Ldarg_0);
-            cursor.Emit(OpCodes.Ldc_I4_1);
-            cursor.EmitDelegate(reskinCard);
-        }
+            instr => instr.MatchStloc(2));
+        cursor.Emit(OpCodes.Ldarg_0);
+        cursor.Emit(OpCodes.Ldc_I4_1);
+        cursor.EmitDelegate(reskinCard);
 
         cursor.GotoNext(MoveType.Before,
-                instr => instr.MatchStloc(3));
-        {
-            cursor.Emit(OpCodes.Ldarg_0);
-            cursor.Emit(OpCodes.Ldc_I4_0);
-            cursor.EmitDelegate(reskinCard);
-        }
+            instr => instr.MatchStloc(3));
+        cursor.Emit(OpCodes.Ldarg_0);
+        cursor.Emit(OpCodes.Ldc_I4_0);
+        cursor.EmitDelegate(reskinCard);
+        
+        cursor.GotoNext(MoveType.After, instr =>
+            instr.MatchLdfld<OuiChapterPanel>("selectingMode"));
+        cursor.EmitLdarg0();
+        cursor.EmitDelegate(shouldCustomRender);
 
         cursor.GotoNext(MoveType.Before, instr =>
             instr.Next.Next.MatchLdfld<OuiChapterPanel>("strawberries"));
@@ -475,109 +482,122 @@ public class CustomChapterPanel {
         cursor.EmitLdarg0();
         cursor.EmitDelegate(disableRender);
     }
+    private static bool shouldCustomRender(bool orig, OuiChapterPanel self) {
+        return self == root ? true : orig;
+    }
 
     private static Sprite customHeartSprite1;
     private static Sprite customHeartSprite2;
     private static string customHeartID1;
     private static string customHeartID2;
 
+    private static bool shouldShowHeart(CheckpointMetadata.Final position, AreaKey area, out bool mhh) {
+        mhh = false;
+        switch (position.showHeartWhen) {
+            case "default":
+                if(position.MHH_HeartID != null) {
+                    if (ReallyBigHelperModule.hasMultiHeartCached &&
+                        position.MHH_HeartDisplayPath != null) {
+                        if (MHHFeatures.heartIsCollected(AreaData.Get(area), position.MHH_HeartID)) {
+                            mhh = true;
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+
+                return SaveData.Instance.GetAreaStatsFor(area).Modes[(int)area.Mode].HeartGem;
+            case "moonberry":
+                return ReallyBigHelperModule.SaveData.getAreaData(area.SID)
+                    .hasBerry(ReallyBigHelperSaveData.SpecialBerryType.MOONBERRY,
+                        position.allIds().ToList().FindAll(id => id >= 0));
+            case "all children": 
+                foreach(var child in position.Chapters)
+                    if (!shouldShowHeart(child, area, out mhh))
+                        return false;
+                return true;
+            case "any children": 
+                foreach(var child in position.Chapters)
+                    if (shouldShowHeart(child, area, out mhh))
+                        return true;
+                return false;
+        }
+
+        return false;
+    }
     private static void renderInsides(CustomCheckpointOption option, float transitionAmt, OuiChapterPanel self,
-        ref Sprite heartSprite, ref string heartID) {
-        switch (option.position.displayType) {
+        ref Sprite heartSprite, ref string heartID, CheckpointMetadata.Final position) {
+        if (position == null) return;
+        switch (position.displayType) {
             case CheckpointMetadata.DisplayType.INFO:
                 self.deaths.Visible = true;
                 var xOffs = 800 * Ease.CubeIn(transitionAmt);
 
                 var drawnHeart = false;
-                var shouldDrawHeartSprite = false;
                 var heartPos = self.contentOffset + new Vector2(xOffs, 170f) + self.heartOffset;
-                switch (option.position.showHeartWhen) {
-                    case "default":
-                        var customHeart = false;
-                        if (ReallyBigHelperModule.hasMultiHeartCached &&
-                            option.position.MHH_HeartID != null &&
-                            option.position.MHH_HeartDisplayPath != null) {
-                            customHeart = true;
-                            if (MHHFeatures.heartIsCollected(AreaData.Get(self.Area), option.position.MHH_HeartID)) {
-                                if (heartSprite == null || heartID != option.position.MHH_HeartID) {
-                                    heartSprite = GFX.GuiSpriteBank.Create(option.position.MHH_HeartDisplayPath);
-                                    heartID = option.position.MHH_HeartID;
+                self.heart.Position = new Vector2(9999, 9999);
+                if (shouldShowHeart(position, self.Area, out var mhh)) {
+                    switch (position.showHeartWhen) {
+                        case "default":
+                            if (mhh) {
+                                if (heartSprite == null || heartID != position.MHH_HeartID) {
+                                    heartSprite = GFX.GuiSpriteBank.Create(position.MHH_HeartDisplayPath);
+                                    heartID = position.MHH_HeartID;
                                 }
-
-                                shouldDrawHeartSprite = true;
+                            }else {
+                                self.heart.Position = heartPos;
+                                heartSprite = null;
+                                heartID = null;
                             }
-                        }
-                        
-                        if (!customHeart) {
+                            break;
+                        case "moonberry":
+                            if (heartSprite == null || heartID != position.heartTexture) {
+                                heartSprite = GFX.GuiSpriteBank.Create(position.heartTexture);
+                                heartID = position.heartTexture;
+                            }
+                            break;
+                        case "all children": 
+                        case "any children":
                             self.heart.Position = heartPos;
                             heartSprite = null;
                             heartID = null;
-                            drawnHeart = true;
-                        }else{
-                            self.heart.Position = new Vector2(9999, 9999);
-                        }
-                        break;
-                    case "moonberry":
-                        self.heart.Position = new Vector2(9999, 9999);
-                        drawnHeart = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID)
-                            .hasBerry(ReallyBigHelperSaveData.SpecialBerryType.MOONBERRY,
-                                option.position.allIds().ToList().FindAll(id => id >= 0));
-                        if (drawnHeart) {
-                            if (heartSprite == null || heartID != option.position.heartTexture) {
-                                heartSprite = GFX.GuiSpriteBank.Create(option.position.heartTexture);
-                                heartID = option.position.heartTexture;
-                            }
-
-                            shouldDrawHeartSprite = true;
-                        }
-                        break;
-                }
-                if (shouldDrawHeartSprite) {
-                    if(!heartSprite.Animating) heartSprite.Play("spin");
-                    heartSprite.Position = heartPos + self.Position;
-                    heartSprite.Render();
-                    drawnHeart = true;
-                }
-                if (drawnHeart) {
+                            break;
+                    }
+                    
                     self.strawberriesOffset = new Vector2(120f, -40f);
                     self.deathsOffset = new Vector2(120f, 40.0f);
                 }else {
                     self.strawberriesOffset = new Vector2(0f, -40f);
                     self.deathsOffset = new Vector2(0f, 40.0f);
+                    heartSprite = null;
+                    heartID = null;
+                }
+                if (heartSprite != null) {
+                    if(!heartSprite.Animating) heartSprite.Play("spin");
+                    heartSprite.Position = heartPos + self.Position;
+                    heartSprite.Render();
                 }
 
                 self.strawberries.Position =
                     self.contentOffset + new Vector2(xOffs, 170f) + self.strawberriesOffset;
                 self.deaths.Position = self.contentOffset + new Vector2(xOffs, 170f) + self.deathsOffset;
 
-                var realStrawbCount = self.strawberries.Amount;
-                var realStrawbOutOf = self.strawberries.OutOf;
-                var realDeathCount = self.deaths.Amount;
-                var realDeathIcon = self.deaths.icon;
-
-                var berries = getBerryList(self, option, out int berryCount);
+                var berries = getBerryList(self, position, out int berryCount);
                 self.strawberries.Amount = berryCount;
-                self.strawberries.OutOf = berries.Length;
-                self.deaths.icon = GFX.Gui[option.position.deathIcon];
+                self.deaths.icon = GFX.Gui[position.deathIcon];
                 self.deaths.Amount = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID)
-                    .getDeaths(option.position.allIds().ToList().FindAll(id => id>=0));
+                    .getDeaths(position.allIds().ToList().FindAll(id => id>=0));
                 self.deaths.flashTimer = 0;
                 self.Components.Render();
-
-                self.strawberries.Amount = realStrawbCount;
-                self.strawberries.OutOf = realStrawbOutOf;
-                self.deaths.Amount = realDeathCount;
-                self.deaths.icon = realDeathIcon;
 
                 break;
             case CheckpointMetadata.DisplayType.PREVIEW:
                 self.deaths.Visible = false;
-                option.shouldDrawPreview = true;
-                option.CheckpointSlideOut = option.position == prevOption
-                    ? 0//bruh
-                    : (Math.Clamp(option.position.transitionAmt, 0.75f, 1) - 0.75f)*4;
-                self.DrawCheckpoint(self.Position + new Vector2(440 + 800 * Ease.CubeIn(transitionAmt), 340f), option, self.option);
-                option.shouldDrawPreview = false;
+                if(option != null) {
+                    option.CheckpointSlideOut = transitionAmt;
+                    self.DrawCheckpoint(self.Position + new Vector2(440 + 800 * Ease.CubeIn(transitionAmt), 340f),
+                        option, self.option);
+                }
                 break;
             case CheckpointMetadata.DisplayType.NONE: 
                 self.deaths.Visible = false;
@@ -586,34 +606,30 @@ public class CustomChapterPanel {
     }
 
     private static bool CustomRender(bool orig, OuiChapterPanel self) {
-        if (self.options.Count == 0 || !(self.options[0] is CustomCheckpointOption)) {
-            self.strawberries.Amount = self.DisplayedStats.Modes[(int) self.Area.Mode].TotalStrawberries;
-            self.strawberries.OutOf = self.Data.Mode[(int) self.Area.Mode].TotalStrawberries;
-            return orig;
+        if (positions.TryGetValue(self, out var position) || isRoot(self, ref position)) {// !storedFakeSwap.Contains(self) && 
+            var selectedOption = self.options[self.option] as CustomCheckpointOption;
+            if (self.option % 2 == 0) {
+                renderInsides(prevOption?.customOption, Math.Clamp(1 - position.transitionAmt, 0, 0.25f) * 4, self,
+                    ref customHeartSprite1, ref customHeartID1, prevOption?.customOption.position ?? position);
+                renderInsides(selectedOption, (Math.Clamp(position.transitionAmt, 0.75f, 1) - 0.75f) * 4, self,
+                    ref customHeartSprite2, ref customHeartID2, selectedOption?.position ?? position);
+            }else {
+                renderInsides(prevOption?.customOption, Math.Clamp(1 - position.transitionAmt, 0, 0.25f) * 4, self,
+                    ref customHeartSprite2, ref customHeartID2, prevOption?.customOption.position ?? position);
+                renderInsides(selectedOption, (Math.Clamp(position.transitionAmt, 0.75f, 1) - 0.75f) * 4, self,
+                    ref customHeartSprite1, ref customHeartID1, selectedOption?.position ?? position);
+            }
+
+            return false;
         }
         
-        if (positions.TryGetValue(self, out var position)) {// !storedFakeSwap.Contains(self) && 
-            var selectedOption = self.options[self.option] as CustomCheckpointOption;
-             if(prevOption!=null) {
-                if (self.option % 2 == 0)
-                    renderInsides(prevOption.customOption, Math.Clamp(1 - position.transitionAmt, 0, 0.25f) * 4, self,
-                        ref customHeartSprite1, ref customHeartID1);
-                else
-                    renderInsides(prevOption.customOption, Math.Clamp(1 - position.transitionAmt, 0, 0.25f) * 4, self,
-                        ref customHeartSprite2, ref customHeartID2);
-                
-            }
-            if(selectedOption!=null) 
-                if(self.option%2==0)
-                    renderInsides(selectedOption, (Math.Clamp(position.transitionAmt, 0.75f, 1) - 0.75f)*4, self, 
-                        ref customHeartSprite2, ref customHeartID2);
-                else renderInsides(selectedOption, (Math.Clamp(position.transitionAmt, 0.75f, 1) - 0.75f)*4, self, 
-                        ref customHeartSprite1, ref customHeartID1);
-        }
-
-        return false;//dont render
+        self.strawberries.Amount = self.DisplayedStats.Modes[(int) self.Area.Mode].TotalStrawberries;
+        self.strawberries.OutOf = self.Data.Mode[(int) self.Area.Mode].TotalStrawberries;
+        return orig;
     }
 
+    // private static string lastTopCard = "areaselect/cardtop";
+    // private static string lastTCard = "areaselect/card";
     private static MTexture reskinCard(MTexture orig, OuiChapterPanel self, bool top)
     {
         if(self.options[self.option] is CustomCheckpointOption option)
@@ -623,9 +639,9 @@ public class CustomChapterPanel {
             {
                 foreach(int id in option.position.allIds())
                 {
-                    if(berryData.TryGetValue(id, out var special) && special.Contains(style.type))
+                    if(berryData.TryGetValue(id, out var special) && style._berry != null && special.Contains((ReallyBigHelperSaveData.SpecialBerryType)style._berry))
                     {
-                        return GFX.Gui[top ? style.topTexture : style.texture];
+                        return GFX.Gui[top ? style.TopTexture : style.Texture];
                     }
                 }
             }
@@ -687,5 +703,27 @@ public class CustomChapterPanel {
         }
 
         return orig(self);
+    }
+    
+    private static OuiChapterPanel root = null;
+    private static IEnumerator coverInit(On.Celeste.OuiChapterPanel.orig_Enter orig, OuiChapterPanel self, Oui from) {
+        root = self;
+        prevOption = null;
+        return new SwapImmediately(orig(self, from));
+    }
+
+    private static bool isRoot(OuiChapterPanel self, ref CheckpointMetadata.Final pos) {
+        if (self == root && root != null) {
+            pos=ReallyBigHelperModule.chapterData.TryGetValue(self.Area.SID, out var meta) ? meta[(int)self.Area.Mode].Root() : null;
+            return pos != null;
+        }
+
+        return false;
+    }
+
+    private static bool setRoot(On.Celeste.OuiChapterPanel.orig_IsStart orig, OuiChapterPanel self, Overworld overworld, Overworld.StartMode start) {
+        var toReturn = orig(self, overworld, start);
+        if (toReturn) root = self;
+        return toReturn;
     }
 }

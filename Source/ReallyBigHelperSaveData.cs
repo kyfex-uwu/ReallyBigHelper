@@ -14,6 +14,20 @@ public class ReallyBigHelperSaveData : EverestModuleSaveData{
 		//grabless b&b
 		//speed berry
 	}
+	public static SpecialBerryType? fromText(string text){
+		var val = text.ToLower();
+		if (val.Contains("gold")) {
+			return SpecialBerryType.GOLD;
+		}else if (val.Contains("silver")) {
+			return SpecialBerryType.SILVER;
+		}else if (val.Contains("plat")) {
+			return SpecialBerryType.PLATINUM;
+		}else if (val.Contains("moon")) {
+			return SpecialBerryType.MOONBERRY;
+		}
+
+		return null;
+	}
 	public class AreaData {
 		public Dictionary<int, int> deaths = new();
 		public Dictionary<int, HashSet<SpecialBerryType>> specialBerryData = new();

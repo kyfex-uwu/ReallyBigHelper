@@ -66,8 +66,10 @@ public class SetEndscreenTrigger : Trigger {
 
     private static void customMetaInject(On.Celeste.LevelExit.orig_LoadCompleteThread orig, LevelExit self)
     {
-        if(ReallyBigHelperModule.Session.currentEndscreen == null)
+        if(ReallyBigHelperModule.Session.currentEndscreen == null) {
+            orig(self);
             return;
+        }
 
         AreaData area = AreaData.Get(self.session);
         MapMetaCompleteScreen old = area.Meta.CompleteScreen;

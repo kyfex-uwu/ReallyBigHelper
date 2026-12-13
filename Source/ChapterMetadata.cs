@@ -61,9 +61,13 @@ public class ThemeData {
 
 public class PanelStyle
 {
-    public ReallyBigHelperSaveData.SpecialBerryType type;
-    public string texture;
-    public string topTexture;
+    public ReallyBigHelperSaveData.SpecialBerryType? _berry;
+    public string Texture;
+    public string TopTexture;
+
+    public string Berry {
+        set => this._berry = ReallyBigHelperSaveData.fromText(value);
+    }
 }
 
 
@@ -165,16 +169,7 @@ public class CheckpointMetadata {
 
         public string Type {
             set {
-                var val = value.ToLower();
-                if (val.Contains("gold")) {
-                    this._Type = ReallyBigHelperSaveData.SpecialBerryType.GOLD;
-                }else if (val.Contains("silver")) {
-                    this._Type = ReallyBigHelperSaveData.SpecialBerryType.SILVER;
-                }else if (val.Contains("plat")) {
-                    this._Type = ReallyBigHelperSaveData.SpecialBerryType.PLATINUM;
-                }else if (val.Contains("moon")) {
-                    this._Type = ReallyBigHelperSaveData.SpecialBerryType.MOONBERRY;
-                }
+                this._Type = ReallyBigHelperSaveData.fromText(value) ?? ReallyBigHelperSaveData.SpecialBerryType.GOLD;
             }
         }
 
@@ -275,26 +270,27 @@ public class CheckpointMetadata {
         foreach (var chapter in this.Chapters) chapter.Cleanup(root);
         foreach(PanelStyle style in this.PanelColor)
         {
-            style.texture ??= style.type switch
+            style.Texture ??= style._berry switch
             {
                 ReallyBigHelperSaveData.SpecialBerryType.SILVER => "CollabUtils2/chapterCard/card_silver",
                 ReallyBigHelperSaveData.SpecialBerryType.GOLD => "areaselect/card_golden",
+                ReallyBigHelperSaveData.SpecialBerryType.PLATINUM => "areaselect/ReallyBigHelper/cards/card_platinum",
                 _ => "areaselect/card"
             };
-            if(style.texture == "areaselect/card") {
-                Logger.Warn("ReallyBigHelper", $"Assigning default card texture to PanelColor of type {style.type} in {text}");
+            if(style.Texture == "areaselect/card") {
+                Logger.Warn("ReallyBigHelper", $"Assigning default card texture to PanelColor of type {style._berry} in {text}");
                 continue;
             }
-            if(style.topTexture == null)
+            if(style.TopTexture == null)
             {
-                string end = style.texture.Split('/')[^1];
+                string end = style.Texture.Split('/')[^1];
                 if(end.StartsWith("card_"))
                 {
-                    style.topTexture = string.Concat(style.texture.AsSpan(0, style.texture.Length - end.Length), "cardtop_", end.AsSpan(5));
+                    style.TopTexture = string.Concat(style.Texture.AsSpan(0, style.Texture.Length - end.Length), "cardtop_", end.AsSpan(5));
                     continue;
                 }
-                style.topTexture = "areaselect/cardtop";
-                Logger.Warn("ReallyBigHelper", $"Assigning default card top texture to PanelColor of type {style.type} in {text}");
+                style.TopTexture = "areaselect/cardtop";
+                Logger.Warn("ReallyBigHelper", $"Assigning default card top texture to PanelColor of type {style._berry} in {text}");
             }
         }
         this.cleaned = new Final(this._tabColor.Value, this._iconColor.Value,
@@ -404,15 +400,19 @@ public class CheckpointMetadata {
                 CheckpointRotation = Calc.Random.Choose(-1, 1) * Calc.Random.Range(0.05f, 0.2f),
                 CheckpointOffset = new Vector2(Calc.Random.Range(-16, 16), Calc.Random.Range(-16, 16)),
                 Large = false,
-                Siblings = CustomChapterPanel.positions[holder].Chapters.FindAll(final=>
-                    final.id>=0 && final.id<allNames.Count&&
-                    SaveData.Instance.Areas_Safe[holder.Area.ID]
-                        .Modes[(int)holder.Area.Mode].Checkpoints.Contains(allNames[final.id])).Count,
+                Siblings = CustomChapterPanel.positions[holder].Chapters.FindAll(final=>final.isUnlocked(allNames, holder.Area)).Count,
                 MHHData = new CustomCheckpointOption.MHHDataObj(this.MHH_HeartID, this.MHH_HeartDisplayPath),
                 
                 position = this
             };
             return this.customOption;
+        }
+
+        public bool isUnlocked(List<string> allNames, AreaKey areaKey) {
+            return this.id != -1
+                ? SaveData.Instance.Areas_Safe[areaKey.ID]
+                    .Modes[(int)areaKey.Mode].Checkpoints.Contains(allNames[this.id])
+                : this.Chapters.Any(child => child.isUnlocked(allNames, areaKey));
         }
 
         public HashSet<int> allIds() {
