@@ -31,7 +31,7 @@ public class ReallyBigHelperModule : EverestModule {
 
     private static List<Hook> hooks = new();
     public override void Load() {
-        CustomCheckpointOption.Load();
+        // CustomCheckpointOption.Load();
         CustomChapterPanel.Load();
         MountainModelExtensions.Load();
         ShowHideChapterBerriesTrigger.Load();
@@ -52,7 +52,7 @@ public class ReallyBigHelperModule : EverestModule {
     }
 
     public override void Unload() {
-        CustomCheckpointOption.Unload();
+        // CustomCheckpointOption.Unload();
         CustomChapterPanel.Unload();
         MountainModelExtensions.Unload();
         ShowHideChapterBerriesTrigger.Unload();
@@ -146,7 +146,7 @@ public class ReallyBigHelperModule : EverestModule {
             }
             AssetReloadHelper.Do($"{Dialog.Clean("ReallyBigHelper_ReloadMetadata")}", () => {
                 processMeta(next, next.PathVirtual);
-                CustomChapterPanel.positions.Clear();
+                // CustomChapterPanel.positions.Clear();
             });
         }
     }
