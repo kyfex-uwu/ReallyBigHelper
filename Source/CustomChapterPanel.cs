@@ -23,11 +23,11 @@ public class CustomChapterPanel {
     // private static MethodInfo correctInitialStrawberryOffset = typeof(OuiChapterPanel).GetMethod("correctInitialStrawberryOffset",
     //     BindingFlags.NonPublic | BindingFlags.Static);
     
-    public static readonly string ReallyBigSectionName = Random.Shared.Next() + "ReallyBigSection_";
     // private static MapMetaMountain currentMountain = null;
 
     public static void Load() {
         On.Celeste.OuiChapterPanel.SwapRoutine += swapMixin;
+        // On.Celeste.OuiChapterPanel.Reset += populateStartTab;
         // var swapRoutineMethod = typeof(OuiChapterPanel)
         //     .GetMethod(nameof(OuiChapterPanel.SwapRoutine), BindingFlags.NonPublic | BindingFlags.Instance).GetStateMachineTarget();
         // hooks.Add(new ILHook(
@@ -45,9 +45,9 @@ public class CustomChapterPanel {
         // On.Celeste.OuiChapterPanel.Enter += coverInit;
         // On.Celeste.OuiChapterPanel.IsStart += setRoot;
         //
-        // hooks.Add(new ILHook(
-        //     typeof(OuiChapterPanel).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
-        //     updateMixin));
+        hooks.Add(new ILHook(
+            typeof(OuiChapterPanel).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
+            updateMixin));
         // hooks.Add(new ILHook(
         //     typeof(Overworld).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
         //     blockMaddyReset));
@@ -73,13 +73,16 @@ public class CustomChapterPanel {
     }
 
     private static bool isCustom(OuiChapterPanel self) {
-        return ReallyBigHelperModule.chapterData.ContainsKey(self.Area.SID);
+	    return ReallyBigHelperModule.chapterData.ContainsKey(self.Area.SID);
     }
 
-    private static IEnumerator SwapOption(OuiChapterPanel self, OuiChapterPanel.Option next, bool vertical) {
-	    var selfPos = DynamicData.For(self).Get(CheckpointMetadata.Final.ChapterOptionFinal) as CheckpointMetadata.Final;
-	    var nextPos = DynamicData.For(next).Get(CheckpointMetadata.Final.ChapterOptionFinal) as CheckpointMetadata.Final;
-	    if (selfPos == null || nextPos == null) yield break;
+    private static IEnumerator SwapOption(OuiChapterPanel self, OuiChapterPanel.Option current, OuiChapterPanel.Option next, bool vertical) {
+	    return SwapOption(self, current, CheckpointMetadata.RBHPos.GetRBHPos(next), vertical);
+    }
+
+    private static IEnumerator SwapOption(OuiChapterPanel self, OuiChapterPanel.Option current, CheckpointMetadata.RBHPos nextPos, bool vertical) {
+	    var currentPos = CheckpointMetadata.RBHPos.GetRBHPos(current);
+	    if (currentPos == null || nextPos == null) yield break;
 	    
 	    float fromHeight = self.height;
 	    int toHeight = nextPos.DisplayType switch {
@@ -99,7 +102,7 @@ public class CustomChapterPanel {
 
 	    // self.selectingMode = nextPos.parent == null;
 	    if (vertical) {
-		    var checkpoints = selfPos.GetDisplayedChapters(self.Area);
+		    var checkpoints = currentPos.GetDisplayedChapters(self.Area);
 			foreach (var checkpoint in checkpoints)
 				self.checkpoints.Add(checkpoint.CreateOption(self.Area));
 
@@ -126,11 +129,84 @@ public class CustomChapterPanel {
     }
 
     private static IEnumerator swapMixin(On.Celeste.OuiChapterPanel.orig_SwapRoutine orig, OuiChapterPanel self) {
-        if (isCustom(self)) {
-	        yield break;
-        }else {
+        if (!isCustom(self)) {
             yield return new SwapImmediately(orig(self));
+            // return new SwapImmediately(SwapOption(self, self, true));
         }
+    }
+    
+    private static void updateMixin(ILContext ctx) {
+        var cursor = new ILCursor(ctx);
+
+        cursor.GotoNext(MoveType.After, instr =>
+	        instr.MatchLdsfld("Celeste.Input", "MenuLeft"));
+        ILLabel leftFinish = null;
+        cursor.GotoNext(MoveType.After, instr => instr.MatchBrfalse(out leftFinish));
+        
+        cursor.GotoNext(MoveType.After, instr =>
+            instr.MatchLdstr("event:/ui/world_map/chapter/tab_roll_left"));
+        cursor.GotoNext(MoveType.After, 
+	        instr => instr.MatchCallvirt<Wiggler>("Start"));
+        cursor.EmitLdarg0();
+        cursor.EmitDelegate(OnLeft);
+        cursor.EmitBrtrue(leftFinish);
+        
+        cursor.GotoNext(MoveType.After, instr =>
+	        instr.MatchLdsfld("Celeste.Input", "MenuRight"));
+        ILLabel rightFinish = null;
+        cursor.GotoNext(MoveType.After, instr => instr.MatchBrfalse(out rightFinish));
+        
+        cursor.GotoNext(MoveType.After, instr =>
+            instr.MatchLdstr("event:/ui/world_map/chapter/tab_roll_right"));
+        cursor.GotoNext(MoveType.After, 
+	        instr => instr.MatchCallvirt<Wiggler>("Start"));
+        cursor.EmitLdarg0();
+        cursor.EmitDelegate(OnRight);
+        cursor.EmitBrtrue(rightFinish);
+        
+        cursor.GotoNext(MoveType.After, instr =>
+	       instr.MatchLdsfld("Celeste.Input", "MenuConfirm"));
+        cursor.GotoNext(MoveType.Before, instr => instr.MatchBrfalse(out _));
+        cursor.EmitLdarg0();
+        cursor.EmitDelegate(OnConfirm);
+        
+   //      cursor.GotoNext(MoveType.After, instr =>
+			// instr.MatchLdsfld("Celeste.Input", "MenuCancel"));
+   //      cursor.GotoNext(MoveType.Before, instr => instr.MatchBrfalse(out _));
+   //      cursor.EmitLdarg0();
+   //      cursor.EmitDelegate(OnCancel);
+    }
+
+    private static bool OnLeft(OuiChapterPanel self) {
+	    return OnSide(self, true);
+    }
+    private static bool OnRight(OuiChapterPanel self) {
+	    return OnSide(self, false);
+    }
+
+    private static bool OnSide(OuiChapterPanel self, bool left) {
+	    if(isCustom(self)) {
+		    self.Add(new Coroutine(SwapOption(self, self.options[self.option + (left ? 1 : -1)],
+			    self.options[self.option], false)));
+		    return true;
+	    }
+
+	    return false;
+    }
+
+    private static bool OnConfirm(bool normalExecution, OuiChapterPanel self) {
+	    if (!normalExecution || !isCustom(self)) return normalExecution;
+	    
+	    var final = CheckpointMetadata.RBHPos.GetRBHPos(self.options[self.option]);
+	    if (final == null) return false;
+	    
+	    if (final.Id != -1) {
+		    self.Start(final.StartLevel(self.Area));
+	    }else if(final.Chapters.Count>0){
+		    self.Add(new Coroutine(SwapOption(self, self.options[self.option],
+			    final.Chapters[0], true)));
+	    }
+	    return false;
     }
 
     // private static void swapRoutineMixin(ILContext ctx, Type declaringType) {
@@ -422,56 +498,6 @@ public class CustomChapterPanel {
     //         position.transitionAmt = 1;
     //         targetHeight = self.GetModeHeight();
     //     }
-    // }
-    // private static void updateMixin(ILContext ctx) {
-    //     var cursor = new ILCursor(ctx);
-    //
-    //     cursor.GotoNext(MoveType.Before, instr =>
-    //         instr.MatchCall<Entity>("Update"));
-    //     cursor.EmitLdarg0();
-    //     cursor.EmitDelegate(updateMountain);
-    //     
-    //     cursor.GotoNext(MoveType.After, instr =>
-    //         instr.MatchLdstr("event:/ui/world_map/chapter/tab_roll_left"));
-    //     cursor.GotoNext(MoveType.Before, instr=>instr.MatchLdarg0(),
-    //         instr => instr.MatchCallvirt<OuiChapterPanel>("get_option"));
-    //     cursor.EmitLdarg0();
-    //     cursor.EmitDelegate(setPrevOption);
-    //     
-    //     cursor.GotoNext(MoveType.After, instr => instr.MatchCallvirt<OuiChapterPanel>("set_option"));
-    //     cursor.EmitLdarg0();
-    //     cursor.EmitDelegate(onLeftOrRight);
-    //     
-    //     cursor.GotoNext(MoveType.After, instr =>
-    //         instr.MatchLdstr("event:/ui/world_map/chapter/tab_roll_right"));
-    //     cursor.GotoNext(MoveType.Before, instr=>instr.MatchLdarg0(),
-    //         instr => instr.MatchCallvirt<OuiChapterPanel>("get_option"));
-    //     cursor.EmitLdarg0();
-    //     cursor.EmitDelegate(setPrevOption);
-    //     
-    //     cursor.GotoNext(MoveType.After, instr => instr.MatchCallvirt<OuiChapterPanel>("set_option"));
-    //     cursor.EmitLdarg0();
-    //     cursor.EmitDelegate(onLeftOrRight);
-    //     
-    //     cursor.GotoNext(MoveType.After, instr =>
-    //         instr.MatchLdstr("event:/ui/world_map/chapter/back"));
-    //     cursor.GotoNext(MoveType.After, instr => 
-    //             instr.MatchCall("Celeste.Audio", "Play"),
-    //         instr => instr.MatchPop());
-    //     cursor.EmitDelegate(clearRoot);
-    //     
-    //     cursor.GotoNext(MoveType.After, instr =>
-    //         instr.MatchLdstr("event:/ui/world_map/chapter/checkpoint_back"));
-    //     //IL_0300: call         class FMOD.Studio.EventInstance Celeste.Audio::Play(string)
-    //     cursor.GotoNext(MoveType.After, instr => 
-    //             instr.MatchCall("Celeste.Audio", "Play"),
-    //         instr => instr.MatchPop());
-    //     cursor.EmitLdarg0();
-    //     cursor.EmitDelegate(setPrevOption);
-    //     cursor.GotoNext(MoveType.Before, instr =>
-    //         instr.MatchCallvirt<OuiChapterPanel>("Swap"));
-    //     cursor.EmitLdarg0();
-    //     cursor.EmitDelegate(interceptBack);
     // }
     //
     // private static void clearRoot() {

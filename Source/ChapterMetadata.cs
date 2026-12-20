@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Celeste.Mod.Meta;
 using Microsoft.Xna.Framework;
 using Monocle;
@@ -16,7 +17,7 @@ public class ThemeData {
 
     public string TabTexture;
 
-    public static Dictionary<string, ThemeData> Apply(Dictionary<string, ThemeData> custom, Dictionary<string, ThemeData> parent) {
+    public static Dictionary<string, ThemeData> Apply(Dictionary<string, ThemeData> custom) {
         var toReturn = new Dictionary<string, ThemeData>{
             {"checkpoint", new ThemeData{
                 TabColor = "3C6180",
@@ -42,12 +43,33 @@ public class ThemeData {
                 TabColor = "DA6178",
                 IconColor = "5C151A",
             }},
-            //todo: all the vanilla icons
+            
+            {"/play", new ThemeData{
+                IconColor = "FFFFFF",
+            }},
+            {"/bside", new ThemeData{
+                IconColor = "FFFFFF",
+            }},
+            {"/cside", new ThemeData{
+                IconColor = "FFFFFF",
+            }},
+            {"/pico8", new ThemeData{
+                IconColor = "FFFFFF",
+            }},
+            {"/exit", new ThemeData{
+                IconColor = "FFFFFF",
+            }},
+            {"/credits", new ThemeData{
+                IconColor = "FFFFFF",
+            }},
+            {"/journal", new ThemeData{
+                IconColor = "FFFFFF",
+            }},
+            {"/options", new ThemeData{
+                IconColor = "FFFFFF",
+            }},
         };
         
-        foreach (var (key, data) in parent) {
-            toReturn[key] = data;
-        }
         foreach (var (key, data) in custom) {
             toReturn[key] = data;
         }
@@ -74,11 +96,12 @@ public class ChapterMeta : CheckpointMetadata {
     public Dictionary<string, ThemeData> Theme;
     public Dictionary<string, MapMetaCompleteScreen> EndScreens;
 
-    public Final Root() {
+    public RBHPos Root() {
         return this.Cleaned; 
     }
     public void CleanupRoot() {
         if (this.Theme == null) this.Theme = new();
+        this.Theme = ThemeData.Apply(this.Theme);
 
         Logger.Info("ReallyBigHelper", "cleaning chapters");
         this.Cleanup(this);
@@ -89,7 +112,7 @@ public class ChapterMeta : CheckpointMetadata {
     }
 }
 public class CheckpointMetadata {
-    protected Final Cleaned;
+    protected RBHPos Cleaned;
     private static readonly double DarkenFactor = 0.4;
     
     public List<CheckpointMetadata> Chapters = new();
@@ -129,40 +152,49 @@ public class CheckpointMetadata {
                     case "backpack":
                     case "play":
                         path = "menu/play";
+                        this._iconName = "/play";
                         break;
                     case "b":
                     case "bside":
                         path = "menu/remix";
+                        this._iconName = "/bside";
                         break;
                     case "c":
                     case "cside":
                         path = "menu/rmx2";
+                        this._iconName = "/cside";
                         break;
                     case "pico":
                     case "pico8":
                         path = "menu/pico8";
+                        this._iconName = "/pico8";
                         break;
                     case "exit":
                     case "back":
                         path = "menu/exit";
+                        this._iconName = "/exit";
                         break;
                     case "heart":
                     case "credits":
                         path = "menu/credits";
+                        this._iconName = "/credits";
                         break;
                     case "journal":
                     case "book":
                         path = "menu/journal";
+                        this._iconName = "/journal";
                         break;
                     case "settings":
                     case "options":
                     case "gear":
                         path = "menu/options";
+                        this._iconName = "/options";
                         break;
                 }
+            }else {
+                this._iconName = value;
             }
             this._icon = GFX.Gui[path];
-            this._iconName = value;
         }
     }
     private MTexture _deathIcon = GFX.Gui["collectables/skullBlue"];//todo: set based on a, b, or c side
@@ -214,6 +246,8 @@ public class CheckpointMetadata {
             }
         }
     }
+
+    public string ShowChapterWhen;
 
     public class SpecialBerryIdentifier {
         public int CollectedCheckpoint;
@@ -268,7 +302,7 @@ public class CheckpointMetadata {
             .ToString("X2") +
             color.Substring(6);
     }
-    public Final Cleanup(ChapterMeta root) {
+    public RBHPos Cleanup(ChapterMeta root) {
         if (this.Chapters == null) this.Chapters = new();
         
         if (this._icon == null) {
@@ -320,26 +354,26 @@ public class CheckpointMetadata {
                 style.TopTexture = "areaselect/cardtop";
             }
         }
-        this.Cleaned = new Final(
+        this.Cleaned = new RBHPos(
             this._tabColor.Value, this._iconColor.Value,
             GFX.Gui["areaselect/ReallyBigHelper/tabs/" + this.TabTexture], this._icon,
             this.ChapterId, this.DialogKey, this._displayType,
-            new List<Final>(this.Chapters.Select(metadata => metadata.Cleaned)),
+            new List<RBHPos>(this.Chapters.Select(metadata => metadata.Cleaned)),
             this.Mountain, this.MhhHeartId,
             this.SpecialBerries, this.HeartTexture,
             this.ShowHeartWhen ?? "heart", this.PanelColor,
-            this._deathIcon);
+            this._deathIcon, this.ShowChapterWhen);
         foreach (var chapter in this.Chapters) chapter.GiveParent(this.Cleaned);
 
         return this.Cleaned;
     }
 
-    private void GiveParent(Final parent) {
+    private void GiveParent(RBHPos parent) {
         this.Cleaned.parent = parent;
     }
 
-    public record Final {
-        public List<Final> Chapters = new();
+    public record RBHPos {
+        public List<RBHPos> Chapters = new();
 
         public MTexture Icon;
 
@@ -363,8 +397,10 @@ public class CheckpointMetadata {
         public string HeartTexture;
         public string ShowHeartWhen;
         
-        public Final parent;
+        public RBHPos parent;
         public MTexture DeathIcon;
+        
+        private string ShowChapterWhen;
 
         public MapMetaMountain GetMountain() {
             if (this.Mountain == null) {
@@ -375,14 +411,14 @@ public class CheckpointMetadata {
             return this.Mountain;
         }
 
-        public Final(Color tabColor, Color iconColor,
+        public RBHPos(Color tabColor, Color iconColor,
             MTexture tab, MTexture icon,
             int id, string text, DisplayTypes DisplayTypes,
-            List<Final> chapters, MapMetaMountain mountain,
+            List<RBHPos> chapters, MapMetaMountain mountain,
             string mhhId,
             List<SpecialBerryIdentifier> specialBerries,
             string heartTexture, string showHeartWhen, List<PanelStyle> panelColor,
-            MTexture deathIcon) {
+            MTexture deathIcon, string showChapterWhen) {
             this.TabColor = tabColor;
             this.IconColor = iconColor;
             this.TabTexture = tab;
@@ -398,13 +434,18 @@ public class CheckpointMetadata {
             this.ShowHeartWhen = showHeartWhen;
             this.PanelColor = panelColor;
             this.DeathIcon = deathIcon;
+            this.ShowChapterWhen = showChapterWhen?.ToLower();
         }
 
-        public static string ChapterOptionFinal = "ReallyBigHelper_ChapterOptionFinal";
+        private static string _chapterOptionRBHPos = "ReallyBigHelper_ChapterOptionRBHPos";
+
+        public static RBHPos? GetRBHPos(OuiChapterPanel.Option self) {
+            return DynamicData.For(self).Get(_chapterOptionRBHPos) as RBHPos;
+        }
         
-        public List<Final> GetDisplayedChapters(AreaKey area) {
+        public List<RBHPos> GetDisplayedChapters(AreaKey area) {
             if (SaveData.Instance.DebugMode || SaveData.Instance.CheatMode) return this.Chapters;
-            return this.Chapters.FindAll(chapter => chapter.isUnlocked(area));
+            return this.Chapters.FindAll(chapter => chapter.shouldShow(area));
         }
         public OuiChapterPanel.Option CreateOption(AreaKey area) {
             var toReturn = new OuiChapterPanel.Option() {
@@ -415,23 +456,53 @@ public class CheckpointMetadata {
                 Icon = this.Icon,
                 CheckpointLevelName = (this.Chapters.Count == 0
                     ? AreaData.Get(area).Mode[(int)area.Mode].Checkpoints[this.Id].Level
-                    : CustomChapterPanel.ReallyBigSectionName),
+                    : ""),
                 CheckpointRotation = Calc.Random.Choose(-1, 1) * Calc.Random.Range(0.05f, 0.2f),
                 CheckpointOffset = new Vector2(Calc.Random.Range(-16, 16), Calc.Random.Range(-16, 16)),
                 Large = false,
-                Siblings = this.Chapters.FindAll(final=>final.isUnlocked(area)).Count,
+                Siblings = this.Chapters.FindAll(rbhPos=>rbhPos.shouldShow(area)).Count,
             };
-            DynamicData.For(toReturn).Add(ChapterOptionFinal, this);
-            return toReturn;
+            return AssignPosition(toReturn, this);
         }
 
-        public bool isUnlocked(AreaKey areaKey) {
+        public static OuiChapterPanel.Option AssignPosition(OuiChapterPanel.Option self, RBHPos position) {
+            DynamicData.For(self).Add(_chapterOptionRBHPos, position);
+            return self;
+        }
+
+        public bool shouldShow(AreaKey areaKey) {
+            var area = AreaData.Get(areaKey);
+            if (Regex.IsMatch(this.ShowChapterWhen, @"a[-_ ]?(side)?[-_ ]?complete") &&
+                !(SaveData.Instance.DebugMode || SaveData.Instance.CheatMode ||
+                 SaveData.Instance.Areas_Safe[areaKey.ID].Modes[0].Completed))
+                return false;
+            if (Regex.IsMatch(this.ShowChapterWhen, @"b[-_ ]?(side)?") && area.HasMode(AreaMode.BSide) &&
+                !(SaveData.Instance.DebugMode || SaveData.Instance.CheatMode ||
+                 SaveData.Instance.Areas_Safe[areaKey.ID].Cassette))
+                return false;
+            if (Regex.IsMatch(this.ShowChapterWhen, @"b[-_ ]?(side)?[-_ ]?complete") &&
+                !(SaveData.Instance.DebugMode || SaveData.Instance.CheatMode ||
+                  SaveData.Instance.Areas_Safe[areaKey.ID].Modes.Length>=2 && SaveData.Instance.Areas_Safe[areaKey.ID].Modes[1].Completed))
+                return false;
+            if (Regex.IsMatch(this.ShowChapterWhen, @"c[-_ ]?(side)?") && area.HasMode(AreaMode.CSide) &&
+                !(SaveData.Instance.DebugMode || SaveData.Instance.CheatMode ||
+                 SaveData.Instance.UnlockedModes >= 3))
+                return false;
+            if (Regex.IsMatch(this.ShowChapterWhen, @"c[-_ ]?(side)?[-_ ]?complete") &&
+                !(SaveData.Instance.DebugMode || SaveData.Instance.CheatMode ||
+                  SaveData.Instance.Areas_Safe[areaKey.ID].Modes.Length>=3 && SaveData.Instance.Areas_Safe[areaKey.ID].Modes[2].Completed))
+                return false;
+            
             return this.Id switch {
-                -1 => this.Chapters.Any(child => child.isUnlocked(areaKey)),
+                -1 => this.Chapters.Any(child => child.shouldShow(areaKey)),
                 0 => true,
                 _ => SaveData.Instance.Areas_Safe[areaKey.ID].Modes[(int)areaKey.Mode].Checkpoints
                     .Contains(AreaData.Get(areaKey).Mode[(int)areaKey.Mode].Checkpoints[this.Id].Level)
             };
+        }
+
+        public string StartLevel(AreaKey areaKey) {
+            return AreaData.Get(areaKey).Mode[(int)areaKey.Mode].Checkpoints[this.Id].Level;
         }
 
         // public HashSet<int> allIds() {
