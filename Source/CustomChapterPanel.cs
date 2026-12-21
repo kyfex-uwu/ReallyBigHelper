@@ -89,33 +89,42 @@ public class CustomChapterPanel {
 	    return pos != null;
     }
 
+    /**
+     * current and next are the selected options
+     */
     private static IEnumerator SwapOption(OuiChapterPanel self, OuiChapterPanel.Option current, OuiChapterPanel.Option next, bool vertical) {
 	    return SwapOption(self, current, CheckpointMetadata.RBHPos.GetRBHPos(next), vertical);
     }
-
+    /**
+     * current and next are the selected options
+     */
     private static IEnumerator SwapOption(OuiChapterPanel self, OuiChapterPanel.Option current, CheckpointMetadata.RBHPos nextPos, bool vertical) {
-	    var currentPos = CheckpointMetadata.RBHPos.GetRBHPos(current);
-	    if (currentPos == null || nextPos == null) yield break;
-	    
-	    float fromHeight = self.height;
+	    return SwapOption(self, CheckpointMetadata.RBHPos.GetRBHPos(current), nextPos, vertical);
+    }
+
+    /**
+     * current and next are the selected options
+     */
+    private static IEnumerator SwapOption(OuiChapterPanel self, CheckpointMetadata.RBHPos currentPos, CheckpointMetadata.RBHPos nextPos, 
+	    bool vertical, bool instant=false) {
 	    int toHeight = nextPos.Height;
+	    float fromHeight = self.height;
 	    self.resizing = true;
 	    if(fromHeight != toHeight) self.PlayExpandSfx(fromHeight, toHeight);
 	    float offset = 800f;
 	    float p;
-	    for (p = 0.0f; p < 1.0; p += Engine.DeltaTime * 4f) {//goes halfway
-			yield return null;
-			self.contentOffset.X = (float) (440.0 + offset * (double) Ease.CubeIn(p));
-			self.height = MathHelper.Lerp(fromHeight, toHeight, Ease.CubeOut(p * 0.5f));
-	    }
+	    if(!instant)
+		    for (p = 0.0f; p < 1.0; p += Engine.DeltaTime * 4f) {//goes halfway
+				yield return null;
+				self.contentOffset.X = (float) (440.0 + offset * (double) Ease.CubeIn(p));
+				self.height = MathHelper.Lerp(fromHeight, toHeight, Ease.CubeOut(p * 0.5f));
+		    }
 
 	    // self.selectingMode = nextPos.parent == null;
 	    if (vertical) {
 		    self.checkpoints.Clear();
-			foreach (var checkpoint in nextPos.GetDisplayedChapters(self.Area))
+			foreach (var checkpoint in nextPos.parent.GetDisplayedChapters(self.Area))
 				self.checkpoints.Add(checkpoint.CreateOption(self.Area));
-			if(self.checkpoints.Count==0) 
-				throw new Exception(nextPos.ToString(1));
 
 			for (int index = 0; index < self.options.Count; ++index)
 				self.options[index].SlideTowards(index, self.options.Count, true);
@@ -128,13 +137,13 @@ public class CustomChapterPanel {
 			// }else self.option = 0;
 			self.option = 0;
 	    }
-		if(self.option>=self.options.Count) throw new Exception((self.selectingMode ? "trye" : "flas")+self.option+ nextPos.ToString(1));
 	    self.options[self.option].Pop = 1f;
-	    for (p = 0.0f; p < 1.0; p += Engine.DeltaTime * 4f) {//goes the rest of the halfway
-			yield return null;
-			self.height = MathHelper.Lerp(fromHeight, toHeight, Ease.CubeOut(Math.Min(1f, (float) (0.5 + p * 0.5))));
-			self.contentOffset.X = (float) (440.0 + offset * (1.0 - Ease.CubeOut(p)));
-	    }
+	    if(!instant)
+		    for (p = 0.0f; p < 1.0; p += Engine.DeltaTime * 4f) {//goes the rest of the halfway
+				yield return null;
+				self.height = MathHelper.Lerp(fromHeight, toHeight, Ease.CubeOut(Math.Min(1f, (float) (0.5 + p * 0.5))));
+				self.contentOffset.X = (float) (440.0 + offset * (1.0 - Ease.CubeOut(p)));
+		    }
 	    self.contentOffset.X = 440f;
 	    self.height = toHeight;
 	    self.Focused = true;
@@ -217,7 +226,7 @@ public class CustomChapterPanel {
 		    self.Start(final.StartLevel(self.Area));
 	    }else if(final.Chapters.Count>0){
 		    self.Add(new Coroutine(SwapOption(self, self.options[self.option],
-			    final, true)));
+			    final.Chapters[0], true)));
 	    }
 	    return false;
     }
@@ -231,7 +240,7 @@ public class CustomChapterPanel {
 		    self.Overworld.Goto<OuiChapterSelect>();
 	    }else{
 		    self.Add(new Coroutine(SwapOption(self, self.options[self.option],
-			    final.parent.parent, true)));
+			    final.parent, true)));
 	    }
 	    return false;
     }
@@ -266,15 +275,12 @@ public class CustomChapterPanel {
 	    // var pos = CheckpointMetadata.RBHPos.GetRBHPos(self.options[self.option]);
 
 		self.checkpoints.Clear();
+		self.selectingMode = false;
 		if (ReallyBigHelperModule.chapterData.TryGetValue(self.Area.SID, out var meta)) {
-			foreach (var chapter in meta.Chapters) {
-				if (chapter.Cleaned.shouldShow(self.Area)) {
-					self.checkpoints.Add(chapter.Cleaned.CreateOption(self.Area));
-				}
-			}
+			var visible = meta.Cleaned.Chapters.Find(chapter => chapter.shouldShow(self.Area));
+			SwapOption(self, visible, visible, true, true).MoveNext();
 		}
 
-		self.selectingMode = false;
 
 		return true;
     }
