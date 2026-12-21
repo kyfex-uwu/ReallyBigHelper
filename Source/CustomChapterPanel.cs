@@ -40,7 +40,7 @@ public class CustomChapterPanel {
 
         // On.Celeste.OuiChapterPanel.Start += startMixin;
         // On.Celeste.OuiChapterPanel.Leave += leaveMixin;
-        // IL.Celeste.OuiChapterPanel.Render += renderMixin;
+        IL.Celeste.OuiChapterPanel.Render += renderMixin;
         // On.Celeste.OuiChapterPanel.GetModeHeight += getHeightMixin;
         // On.Celeste.OuiChapterPanel.Update += customHeartUpdate;
         // On.Celeste.OuiChapterPanel.StartRoutine += customStartRoutine;
@@ -66,7 +66,7 @@ public class CustomChapterPanel {
         IL.Celeste.OuiChapterPanel.Option.Render -= optionColorMixin;
         // On.Celeste.OuiChapterPanel.Start -= startMixin;
         // On.Celeste.OuiChapterPanel.Leave -= leaveMixin;
-        // IL.Celeste.OuiChapterPanel.Render -= renderMixin;
+        IL.Celeste.OuiChapterPanel.Render -= renderMixin;
         // On.Celeste.OuiChapterPanel.GetModeHeight -= getHeightMixin;
         // On.Celeste.OuiChapterPanel.Update -= customHeartUpdate;
         // On.Celeste.OuiChapterPanel.StartRoutine -= customStartRoutine;
@@ -92,20 +92,20 @@ public class CustomChapterPanel {
     /**
      * current and next are the selected options
      */
-    private static IEnumerator SwapOption(OuiChapterPanel self, OuiChapterPanel.Option current, OuiChapterPanel.Option next, bool vertical) {
-	    return SwapOption(self, current, CheckpointMetadata.RBHPos.GetRBHPos(next), vertical);
+    private static IEnumerator SwapOption(OuiChapterPanel self, OuiChapterPanel.Option previous, OuiChapterPanel.Option next, bool vertical) {
+	    return SwapOption(self, previous, CheckpointMetadata.RBHPos.GetRBHPos(next), vertical);
     }
     /**
      * current and next are the selected options
      */
-    private static IEnumerator SwapOption(OuiChapterPanel self, OuiChapterPanel.Option current, CheckpointMetadata.RBHPos nextPos, bool vertical) {
-	    return SwapOption(self, CheckpointMetadata.RBHPos.GetRBHPos(current), nextPos, vertical);
+    private static IEnumerator SwapOption(OuiChapterPanel self, OuiChapterPanel.Option previous, CheckpointMetadata.RBHPos nextPos, bool vertical) {
+	    return SwapOption(self, CheckpointMetadata.RBHPos.GetRBHPos(previous), nextPos, vertical);
     }
 
     /**
      * current and next are the selected options
      */
-    private static IEnumerator SwapOption(OuiChapterPanel self, CheckpointMetadata.RBHPos currentPos, CheckpointMetadata.RBHPos nextPos, 
+    private static IEnumerator SwapOption(OuiChapterPanel self, CheckpointMetadata.RBHPos prevPos, CheckpointMetadata.RBHPos nextPos, 
 	    bool vertical, bool instant=false) {
 	    int toHeight = nextPos.Height;
 	    float fromHeight = self.height;
@@ -208,8 +208,8 @@ public class CustomChapterPanel {
 
     private static bool OnSide(OuiChapterPanel self, bool left) {
 	    if(isCustom(self)) {
-		    self.Add(new Coroutine(SwapOption(self, self.options[self.option], 
-			    self.options[self.option + (left ? 1 : -1)], false)));
+		    self.Add(new Coroutine(SwapOption(self, self.options[self.option + (left ? 1 : -1)],
+			    self.options[self.option], false)));
 		    return true;
 	    }
 
@@ -673,36 +673,36 @@ public class CustomChapterPanel {
     //     return currentMountain?.MarkerTexture ?? dfault;
     // }
     //
-    // private static void renderMixin(ILContext ctx) {
-    //     var cursor = new ILCursor(ctx);
-    //     
-    //     cursor.GotoNext(MoveType.Before,
-    //         instr => instr.MatchStloc(2));
-    //     cursor.Emit(OpCodes.Ldarg_0);
-    //     cursor.Emit(OpCodes.Ldc_I4_1);
-    //     cursor.EmitDelegate(reskinCard);
-    //
-    //     cursor.GotoNext(MoveType.Before,
-    //         instr => instr.MatchStloc(3));
-    //     cursor.Emit(OpCodes.Ldarg_0);
-    //     cursor.Emit(OpCodes.Ldc_I4_0);
-    //     cursor.EmitDelegate(reskinCard);
-    //     
-    //     // cursor.GotoNext(MoveType.After, instr =>
-    //     //     instr.MatchLdfld<OuiChapterPanel>("selectingMode"));
-    //     // cursor.EmitLdarg0();
-    //     // cursor.EmitDelegate(shouldCustomRender);
-    //
-    //     cursor.GotoNext(MoveType.Before, instr =>
-    //         instr.Next.Next.MatchLdfld<OuiChapterPanel>("strawberries"));
-    //     cursor.EmitLdarg0();
-    //     cursor.EmitDelegate(CustomRender);
-    //     
-    //     // cursor.GotoNext(MoveType.After, instr =>
-    //     //     instr.MatchLdfld<OuiChapterPanel>("selectingMode"));
-    //     // cursor.EmitLdarg0();
-    //     // cursor.EmitDelegate(disableRender);
-    // }
+    private static void renderMixin(ILContext ctx) {
+        var cursor = new ILCursor(ctx);
+        
+        cursor.GotoNext(MoveType.Before,
+            instr => instr.MatchStloc(2));
+        cursor.Emit(OpCodes.Ldarg_0);
+        cursor.Emit(OpCodes.Ldc_I4_1);
+        cursor.EmitDelegate(reskinCard);
+    
+        cursor.GotoNext(MoveType.Before,
+            instr => instr.MatchStloc(3));
+        cursor.Emit(OpCodes.Ldarg_0);
+        cursor.Emit(OpCodes.Ldc_I4_0);
+        cursor.EmitDelegate(reskinCard);
+        
+        // cursor.GotoNext(MoveType.After, instr =>
+        //     instr.MatchLdfld<OuiChapterPanel>("selectingMode"));
+        // cursor.EmitLdarg0();
+        // cursor.EmitDelegate(shouldCustomRender);
+    
+        // cursor.GotoNext(MoveType.Before, instr =>
+        //     instr.Next.Next.MatchLdfld<OuiChapterPanel>("strawberries"));
+        // cursor.EmitLdarg0();
+        // cursor.EmitDelegate(CustomRender);
+        
+        // cursor.GotoNext(MoveType.After, instr =>
+        //     instr.MatchLdfld<OuiChapterPanel>("selectingMode"));
+        // cursor.EmitLdarg0();
+        // cursor.EmitDelegate(disableRender);
+    }
     // private static bool shouldCustomRender(bool orig, OuiChapterPanel self) {
     //     return self == root ? true : orig;
     // }
@@ -851,24 +851,24 @@ public class CustomChapterPanel {
     //
     // private static string lastTopCard = "areaselect/cardtop";
     // private static string lastTCard = "areaselect/card";
-    // private static MTexture reskinCard(MTexture orig, OuiChapterPanel self, bool top) {
-	   //  if (!isCustom(self)) return orig;
-    //
-	   //  var position = CheckpointMetadata.RBHPos.GetRBHPos(self.options[self.option]);
-    //
-	   //  if(position != null) {
-		  //   var allBerryData = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID).specialBerryData;
-		  //   foreach (PanelStyle style in position.PanelColor) {
-			 //    foreach (var specialBerry in position.specialBerries) {
-				//     if(specialBerry.GetBerryType() == style.GetBerry() && 
-				//        allBerryData.TryGetValue(specialBerry.CollectedCheckpoint, out var theseBerries) &&
-				//        theseBerries.Contains(specialBerry.GetBerryType()))
-				// 	    return GFX.Gui[top ? style.TopTexture : style.Texture];
-			 //    }
-		  //   }
-	   //  }
-	   //  return GFX.Gui[top ? "areaselect/cardtop" : "areaselect/card"];
-    // }
+    private static MTexture reskinCard(MTexture orig, OuiChapterPanel self, bool top) {
+	    if (!isCustom(self)) return orig;
+    
+	    var position = CheckpointMetadata.RBHPos.GetRBHPos(self.options[self.option]);
+    
+	    if(position != null) {
+		    var allBerryData = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID).specialBerryData;
+		    foreach (PanelStyle style in position.PanelColor) {
+			    foreach (var specialBerry in position.specialBerries) {
+				    if(specialBerry.GetBerryType() == style.GetBerry() && 
+				       allBerryData.TryGetValue(specialBerry.CollectedCheckpoint, out var theseBerries) &&
+				       theseBerries.Contains(specialBerry.GetBerryType()))
+					    return GFX.Gui[top ? style.TopTexture : style.Texture];
+			    }
+		    }
+	    }
+	    return GFX.Gui[top ? "areaselect/cardtop" : "areaselect/card"];
+    }
     //
     // private static void customHeartUpdate(On.Celeste.OuiChapterPanel.orig_Update orig, OuiChapterPanel self) {
     //     if (self.initialized) {

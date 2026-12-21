@@ -501,7 +501,8 @@ public class CheckpointMetadata {
         }
 
         public string StartLevel(AreaKey areaKey) {
-            return AreaData.Get(areaKey).Mode[(int)areaKey.Mode].Checkpoints[this.Id].Level;
+            var areaData = AreaData.Get(areaKey).Mode[(int)areaKey.Mode];
+            return this.Id == 0 ? null : areaData.Checkpoints[this.Id-1].Level;
         }
 
         public int Height{

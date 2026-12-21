@@ -2,6 +2,8 @@
   Name: ReallyBigHelper
   Version: 0.14.0
   Dependencies:
+    - Name: Everest
+      Version: 1.6722.0
     - Name: EverestCore
       Version: 1.5421.0
   OptionalDependencies:
