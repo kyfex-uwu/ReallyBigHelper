@@ -14,7 +14,7 @@ public class ReallyBigHelperModule : EverestModule {
     public override Type SessionType => typeof(ReallyBigHelperSession);
     public static ReallyBigHelperSession Session => (ReallyBigHelperSession)Instance._Session;
     
-    public static Dictionary<string, ChapterMeta[]> chapterData = new();
+    public static Dictionary<string, ChapterMeta> chapterData = new();
 
     public ReallyBigHelperModule() {
         Instance = this;
@@ -97,10 +97,8 @@ public class ReallyBigHelperModule : EverestModule {
             var found = false;
             foreach (var area in AreaData.Areas) {
                 for(int i=0;i<area.Mode.Length;i++) {
-                    if (areaModePath == area.Mode[i]?.Path) {
-                        if (!chapterData.ContainsKey(area.SID))
-                            chapterData.Add(area.SID, new ChapterMeta[area.Mode.Length]);
-                        chapterData[area.SID][i] = result;
+                    if (areaModePath == area.Mode[0].Path) {
+                        chapterData[area.SID] = result;
                         found = true;
                         break;
                     }

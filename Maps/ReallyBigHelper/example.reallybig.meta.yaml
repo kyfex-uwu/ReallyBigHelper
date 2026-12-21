@@ -1,12 +1,3 @@
-Theme:
-    easy:
-        tabColor: 5dde75
-    checkpoint:
-        tabColor: decb5f
-    hard:
-        tabColor: de5f6c
-    TowerCollab/transition:
-        tabColor: afafaf
 EndScreens:
   blue:
       Atlas: "Endscreens/ReallyBigHelper/Blue"
@@ -29,9 +20,31 @@ EndScreens:
           Position: [0.0, 0.0]
           Scroll: [0.0]
 Chapters:
-  - id: 1
-    text: AAAA
-    icon: easy
-  - id: 2
-    text: arrrgh
-    icon: hard
+  - ChapterId: 0
+    Text: AAAA
+    DialogKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    DisplayType: preview
+    Chapters:
+      - ChapterId: 0
+        Text: AAAA
+        DialogKey: eee
+        DisplayType: preview
+  - ChapterId: 1
+    Text: AAAA
+    Icon: easy
+    DisplayType: preview
+  - ChapterId: 2
+    Text: arrrgh
+    DisplayType: preview
+  - ChapterId: 3
+    Text: arrrgh
+    Icon: hard
+    DisplayType: preview
+  - ChapterId: 3
+    Text: arrrgh
+    Icon: hard
+    DisplayType: preview
+  - ChapterId: 3
+    Text: arrrgh
+    Icon: hard
+    DisplayType: preview

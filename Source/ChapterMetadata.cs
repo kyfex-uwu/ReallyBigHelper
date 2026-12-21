@@ -23,6 +23,14 @@ public class ThemeData {
                 TabColor = "3C6180",
                 IconColor = "172B48",
             }},
+            {"easy", new ThemeData{
+                TabColor = "668dad",
+                IconColor = "273d5c",
+            }},
+            {"hard", new ThemeData{
+                TabColor = "454c85",
+                IconColor = "161c4a",
+            }},
             {"startpoint", new ThemeData{
                 TabColor = "EABE26",
                 IconColor = "432007",
@@ -112,7 +120,12 @@ public class ChapterMeta : CheckpointMetadata {
     }
 }
 public class CheckpointMetadata {
-    protected RBHPos Cleaned;
+    private RBHPos _Cleaned;
+
+    public RBHPos Cleaned {
+        protected set => this._Cleaned = value;
+        get => this._Cleaned;
+    }
     private static readonly double DarkenFactor = 0.4;
     
     public List<CheckpointMetadata> Chapters = new();
@@ -124,29 +137,14 @@ public class CheckpointMetadata {
 
     public List<PanelStyle> PanelColor = [];
 
-    private Color? _tabColor;
-    public string TabColor {
-        set => this._tabColor = Calc.HexToColor(value);
-        get => this._tabColor == null ? null : this._tabColor.Value.R.ToString("X2") +
-                                               this._tabColor.Value.G.ToString("X2") +
-                                               this._tabColor.Value.B.ToString("X2") +
-                                               this._tabColor.Value.A.ToString("X2");
-    }
-
-    private Color? _iconColor;
-    public string IconColor {
-        set => this._iconColor = Calc.HexToColor(value);
-        get => this._iconColor == null ? null : this._iconColor.Value.R.ToString("X2") +
-                                                this._iconColor.Value.G.ToString("X2") +
-                                                this._iconColor.Value.B.ToString("X2") +
-                                                this._iconColor.Value.A.ToString("X2");
-    }
+    public string TabColor;
+    public string IconColor;
 
     private MTexture _icon;
     private string _iconName;
     public string Icon {
         set {
-            var path = "areaselect/ReallyBigHelper/deathIcons/" + value;
+            var path = "areaselect/ReallyBigHelper/icons/" + value;
             if (value.StartsWith("/")) {
                 switch (value.Substring(1)) {
                     case "backpack":
@@ -189,6 +187,9 @@ public class CheckpointMetadata {
                     case "gear":
                         path = "menu/options";
                         this._iconName = "/options";
+                        break;
+                    default:
+                        this._iconName = value;
                         break;
                 }
             }else {
@@ -247,7 +248,7 @@ public class CheckpointMetadata {
         }
     }
 
-    public string ShowChapterWhen;
+    public string ShowChapterWhen="";
 
     public class SpecialBerryIdentifier {
         public int CollectedCheckpoint;
@@ -259,7 +260,7 @@ public class CheckpointMetadata {
         }
 
         private ReallyBigHelperSaveData.SpecialBerryType _type;
-        public ReallyBigHelperSaveData.SpecialBerryType GetType() => this._type;
+        public ReallyBigHelperSaveData.SpecialBerryType GetBerryType() => this._type;
     }
     public List<SpecialBerryIdentifier> SpecialBerries = new();
     public string HeartTexture;
@@ -276,7 +277,7 @@ public class CheckpointMetadata {
         foreach (var chapter in this.Chapters) chaptersStr += $"\n{chapter.ToString(depth + 1)}";
 
         return
-            $"{depthStr}---\n{depthStr}tabColor={this._tabColor.ToString()}\n{depthStr}iconColor={this._iconColor.ToString()
+            $"{depthStr}---\n{depthStr}tabColor={this.TabColor}\n{depthStr}iconColor={this.IconColor
             }\n{depthStr}icon={this._icon.AtlasPath}\n{depthStr}tab={this.TabTexture}\n{depthStr}id=${this.ChapterId
             }\n{depthStr}text={this.DialogKey}\n{depthStr}Chapters:{chaptersStr}";
     }
@@ -316,23 +317,20 @@ public class CheckpointMetadata {
             }
         }
 
-        string iconColor = this.IconColor;
-        string tabColor = this.TabColor;
         if (root.Theme.TryGetValue(this._iconName, out var v)) {
-            iconColor ??= v.IconColor;
-            tabColor ??= v.TabColor;
+            this.IconColor = v.IconColor;
+            this.TabColor = v.TabColor;
             this.TabTexture ??= v.TabTexture;
         }
-        if (tabColor == null) {
-            if (iconColor == null) {
+        if (this.TabColor == null) {
+            if (this.IconColor == null) {
                 this.IconColor = "ffffff";
                 this.TabColor = "ffffff";
             } else {
-                this.TabColor = Lighten(iconColor);
+                this.TabColor = Lighten(this.IconColor);
             }
-        } else if (iconColor == null) {
-            this.IconColor = Darken(tabColor);
         }
+        this.IconColor ??= Darken(this.TabColor);
         this.TabTexture ??= "chevron";
 
         if (this.Chapters.Count > 0) this.ChapterId = -1;
@@ -354,8 +352,9 @@ public class CheckpointMetadata {
                 style.TopTexture = "areaselect/cardtop";
             }
         }
+        
         this.Cleaned = new RBHPos(
-            this._tabColor.Value, this._iconColor.Value,
+            Calc.HexToColor(this.TabColor ?? ""), Calc.HexToColor(this.IconColor ?? ""),
             GFX.Gui["areaselect/ReallyBigHelper/tabs/" + this.TabTexture], this._icon,
             this.ChapterId, this.DialogKey, this._displayType,
             new List<RBHPos>(this.Chapters.Select(metadata => metadata.Cleaned)),
@@ -434,12 +433,12 @@ public class CheckpointMetadata {
             this.ShowHeartWhen = showHeartWhen;
             this.PanelColor = panelColor;
             this.DeathIcon = deathIcon;
-            this.ShowChapterWhen = showChapterWhen?.ToLower();
+            this.ShowChapterWhen = showChapterWhen.ToLower();
         }
 
         private static string _chapterOptionRBHPos = "ReallyBigHelper_ChapterOptionRBHPos";
 
-        public static RBHPos? GetRBHPos(OuiChapterPanel.Option self) {
+        public static RBHPos GetRBHPos(OuiChapterPanel.Option self) {
             return DynamicData.For(self).Get(_chapterOptionRBHPos) as RBHPos;
         }
         
@@ -455,7 +454,7 @@ public class CheckpointMetadata {
                 Label = Dialog.Clean($"ReallyBigHelper_{area.SID}_{this.DialogKey}"),
                 Icon = this.Icon,
                 CheckpointLevelName = (this.Chapters.Count == 0
-                    ? AreaData.Get(area).Mode[(int)area.Mode].Checkpoints[this.Id].Level
+                    ? AreaData.Get(area).Mode.TryGet((int)area.Mode)?.Checkpoints.TryGet(this.Id)?.Level ?? ""
                     : ""),
                 CheckpointRotation = Calc.Random.Choose(-1, 1) * Calc.Random.Range(0.05f, 0.2f),
                 CheckpointOffset = new Vector2(Calc.Random.Range(-16, 16), Calc.Random.Range(-16, 16)),
@@ -497,7 +496,7 @@ public class CheckpointMetadata {
                 -1 => this.Chapters.Any(child => child.shouldShow(areaKey)),
                 0 => true,
                 _ => SaveData.Instance.Areas_Safe[areaKey.ID].Modes[(int)areaKey.Mode].Checkpoints
-                    .Contains(AreaData.Get(areaKey).Mode[(int)areaKey.Mode].Checkpoints[this.Id].Level)
+                    .Contains(AreaData.Get(areaKey).Mode[(int)areaKey.Mode].Checkpoints.TryGet(this.Id)?.Level)
             };
         }
 
@@ -505,18 +504,26 @@ public class CheckpointMetadata {
             return AreaData.Get(areaKey).Mode[(int)areaKey.Mode].Checkpoints[this.Id].Level;
         }
 
-        // public HashSet<int> allIds() {
-        //     if (this.Id >= 0) {
-        //         return new HashSet<int>{this.Id};
-        //     }
-        //
-        //     var toReturn = new HashSet<int>();
-        //     foreach (var child in this.Chapters) {
-        //         toReturn.UnionWith(child.allIds());
-        //     }
-        //
-        //     return toReturn;
-        // }
+        public int Height{
+            get => this.DisplayType switch {
+                CheckpointMetadata.DisplayTypes.INFO => 540,
+                CheckpointMetadata.DisplayTypes.PREVIEW => 730,
+                _ => 300,
+            };
+        }
+
+        public HashSet<int> allIds() {
+            if (this.Id >= 0) {
+                return new HashSet<int>{this.Id};
+            }
+        
+            var toReturn = new HashSet<int>();
+            foreach (var child in this.Chapters) {
+                toReturn.UnionWith(child.allIds());
+            }
+        
+            return toReturn;
+        }
 
         public HashSet<SpecialBerryIdentifier> getSpecialBerries() {
             var toReturn = new HashSet<SpecialBerryIdentifier>();
