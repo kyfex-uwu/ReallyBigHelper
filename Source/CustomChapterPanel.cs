@@ -795,6 +795,7 @@ public class CustomChapterPanel {
                     self.deathsOffset = new Vector2(120f, 40.0f);
                     if (position.HeartTexture != null && _customHeartSprite?.Path != position.HeartTexture) {
 	                    _customHeartSprite = GFX.GuiSpriteBank.Create(position.HeartTexture);
+	                    _customHeartSprite.Play("spin");
 	                    self.heart.Visible = false;
                     }
                     
@@ -808,7 +809,8 @@ public class CustomChapterPanel {
                 self.strawberries.Position = rootPos + self.strawberriesOffset;
                 self.deaths.Position = rootPos + self.deathsOffset;
                 self.heart.Position = rootPos + self.heartOffset;
-	            if (_customHeartSprite != null) _customHeartSprite.Position = self.heart.Position;
+	            if (_customHeartSprite != null) 
+		            _customHeartSprite.Position = self.heart.Position + self.Position;
                 
                 var berries = getBerryList(self, position, out int berryCount);
                 self.strawberries.Amount = berryCount;

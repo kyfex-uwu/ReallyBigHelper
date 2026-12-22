@@ -461,7 +461,7 @@ public class CheckpointMetadata {
                 CheckpointRotation = Calc.Random.Choose(-1, 1) * Calc.Random.Range(0.05f, 0.2f),
                 CheckpointOffset = new Vector2(Calc.Random.Range(-16, 16), Calc.Random.Range(-16, 16)),
                 Large = false,
-                Siblings = this.Chapters.FindAll(rbhPos=>rbhPos.shouldShow(area)).Count,
+                Siblings = this.parent?.Chapters.FindAll(rbhPos=>rbhPos.shouldShow(area)).Count ?? 0,
             };
             this.StaleOption = toReturn;
             return AssignPosition(toReturn, this);

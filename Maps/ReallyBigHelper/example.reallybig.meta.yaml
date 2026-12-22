@@ -20,8 +20,7 @@ EndScreens:
           Position: [0.0, 0.0]
           Scroll: [0.0]
 Chapters:
-  - Text: AAAA
-    DialogKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  - DialogKey: aaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     DisplayType: info
     SpecialBerries:
       - CollectedCheckpoint: 1
@@ -33,26 +32,3 @@ Chapters:
         Text: AAAAaaaaaaaaaaaaaaaaaaaaaaaaa
         DialogKey: eee
         DisplayType: info
-  - ChapterId: 1
-    Text: AAAA
-    Icon: easy
-    DisplayType: preview
-  - ChapterId: 1
-    Text: AAAA
-    Icon: easy
-    DisplayType: preview
-  - ChapterId: 2
-    Text: arrrgh
-    DisplayType: preview
-  - ChapterId: 3
-    Text: arrrgh
-    Icon: hard
-    DisplayType: preview
-  - ChapterId: 3
-    Text: arrrgh
-    Icon: hard
-    DisplayType: preview
-  - ChapterId: 3
-    Text: arrrgh
-    Icon: hard
-    DisplayType: preview
