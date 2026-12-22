@@ -1,9 +1,10 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Reflection.Metadata.Ecma335;
+using Celeste.Mod.Meta;
 using Microsoft.Xna.Framework;
 using Mono.Cecil.Cil;
 using Monocle;
@@ -13,74 +14,38 @@ using MonoMod.RuntimeDetour;
 namespace Celeste.Mod.ReallyBigHelper;
 
 public class CustomChapterPanel {
-    // public static readonly Dictionary<OuiChapterPanel, CheckpointMetadata.Final> positions = new();
-    // public static readonly HashSet<OuiChapterPanel> storedFakeSwap = new();
-    // public static readonly HashSet<CheckpointMetadata.Final> optionsCorrect = [];
 
     private static readonly List<IDisposable> Hooks = [];
-
-    // private static MethodInfo getStrawberryWidth = typeof(OuiChapterPanel).GetMethod("getStrawberryWidth",
-    //     BindingFlags.NonPublic | BindingFlags.Instance);
-    // private static MethodInfo correctInitialStrawberryOffset = typeof(OuiChapterPanel).GetMethod("correctInitialStrawberryOffset",
-    //     BindingFlags.NonPublic | BindingFlags.Static);
     
-    // private static MapMetaMountain currentMountain = null;
+    private static MapMetaMountain currentMountain = null;
 
     public static void Load() {
         On.Celeste.OuiChapterPanel.SwapRoutine += SwapMixin;
         IL.Celeste.OuiChapterPanel.Reset += ResetMixin;
         IL.Celeste.OuiChapterPanel.Option.Render += OptionColorMixin;
-        // var swapRoutineMethod = typeof(OuiChapterPanel)
-        //     .GetMethod(nameof(OuiChapterPanel.SwapRoutine), BindingFlags.NonPublic | BindingFlags.Instance).GetStateMachineTarget();
-        // hooks.Add(new ILHook(
-        //     swapRoutineMethod, il => swapRoutineMixin(il, swapRoutineMethod.DeclaringType)));
-        // new ILHook(typeof(OuiChapterPanel).GetMethod(nameof(OuiChapterPanel.StartRoutine), bindingFlags).GetStateMachineTarget(), YourHookMethod);
-
-        // On.Celeste.OuiChapterPanel.Start += startMixin;
-        // On.Celeste.OuiChapterPanel.Leave += leaveMixin;
         IL.Celeste.OuiChapterPanel.Render += RenderMixin;
-        // On.Celeste.OuiChapterPanel.GetModeHeight += getHeightMixin;
-        // On.Celeste.OuiChapterPanel.Update += customHeartUpdate;
-        // On.Celeste.OuiChapterPanel.StartRoutine += customStartRoutine;
-        // On.Celeste.LevelEnter.Go += customLevelEnter;
-        // IL.Celeste.Maddy3D.SetRunAnim += textureMixin;
-        // On.Celeste.OuiChapterPanel.Enter += coverInit;
-        // On.Celeste.OuiChapterPanel.IsStart += setRoot;
-        //
+        IL.Celeste.Maddy3D.SetRunAnim += TextureMixin;
+
         Hooks.Add(new ILHook(
             typeof(OuiChapterPanel).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
             UpdateMixin));
-        // hooks.Add(new ILHook(
-        //     typeof(Overworld).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
-        //     blockMaddyReset));
-        // hooks.Add(new ILHook(
-        //     typeof(OuiChapterPanel).GetMethod("orig_DrawCheckpoint", BindingFlags.NonPublic | BindingFlags.Instance),
-        //     drawCheckpointMixin));
+        Hooks.Add(new ILHook(
+            typeof(OuiChapterPanel).GetMethod("orig_DrawCheckpoint", BindingFlags.NonPublic | BindingFlags.Instance),
+            DrawCheckpointMixin));
     }
 
     public static void Unload() {
         On.Celeste.OuiChapterPanel.SwapRoutine -= SwapMixin;
         IL.Celeste.OuiChapterPanel.Reset -= ResetMixin;
         IL.Celeste.OuiChapterPanel.Option.Render -= OptionColorMixin;
-        // On.Celeste.OuiChapterPanel.Start -= startMixin;
-        // On.Celeste.OuiChapterPanel.Leave -= leaveMixin;
         IL.Celeste.OuiChapterPanel.Render -= RenderMixin;
-        // On.Celeste.OuiChapterPanel.GetModeHeight -= getHeightMixin;
-        // On.Celeste.OuiChapterPanel.Update -= customHeartUpdate;
-        // On.Celeste.OuiChapterPanel.StartRoutine -= customStartRoutine;
-        // On.Celeste.LevelEnter.Go -= customLevelEnter;
-        // IL.Celeste.Maddy3D.SetRunAnim -= textureMixin;
-        // On.Celeste.OuiChapterPanel.Enter -= coverInit;
-        // On.Celeste.OuiChapterPanel.IsStart -= setRoot;
+        IL.Celeste.Maddy3D.SetRunAnim -= TextureMixin;
 
         foreach(var hook in Hooks) hook.Dispose();
     }
 
     private static bool IsCustom(OuiChapterPanel self) {
 	    return ReallyBigHelperModule.chapterData.ContainsKey(self.Data.SID);
-    }
-    private static bool IsCustom(OuiChapterPanel.Option self) {
-	    return IsCustom(self, out _);
     }
     private static bool IsCustom(OuiChapterPanel.Option self, out CheckpointMetadata.RBHPos pos) {
 	    pos = CheckpointMetadata.RBHPos.GetRBHPos(self);
@@ -172,6 +137,11 @@ public class CustomChapterPanel {
         var cursor = new ILCursor(ctx);
 
         cursor.GotoNext(MoveType.After, instr =>
+	        instr.MatchCall<Entity>("Update"));
+        cursor.EmitLdarg0();
+        cursor.EmitDelegate(UpdateMountain);
+        
+        cursor.GotoNext(MoveType.After, instr =>
 	        instr.MatchLdsfld("Celeste.Input", "MenuLeft"));
         ILLabel leftFinish = null;
         cursor.GotoNext(MoveType.After, instr => instr.MatchBrfalse(out leftFinish));
@@ -256,7 +226,6 @@ public class CustomChapterPanel {
 	    return false;
     }
     
-    // On.Celeste.OuiChapterPanel.Reset -= populateStartTab;
     private static void ResetMixin(ILContext ctx) {
 	    var cursor = new ILCursor(ctx);
 
@@ -306,28 +275,6 @@ public class CustomChapterPanel {
 	    return pos.IconColor;
     }
     
-    // private static void swapRoutineMixin(ILContext ctx, Type declaringType) {
-    //     var cursor = new ILCursor(ctx);
-    //     BindingFlags pub_nonpub_inst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-    //     // If the method is an instance method, you can emit the instance "this" with
-    //     // cursor.Emit(OpCodes.Ldarg_0); 
-    //     // cursor.Emit(OpCodes.Ldfld, declaringType.GetField("<>4__this", pub_nonpub_inst));
-    //     
-    //     //stfld        bool Celeste.OuiChapterPanel::selectingMode
-    //     cursor.TryGotoNext(MoveType.Before, instr => 
-    //         instr.MatchStfld<OuiChapterPanel>("selectingMode"));
-    //     cursor.Emit(OpCodes.Ldloc_1); 
-    //     cursor.EmitDelegate(setSelectingMode);
-    //     
-    //     // Often times, <>4__this will be turned into a local variable, check the method if that's a better option for you
-    //
-    //     // To emit any "locals" in an IEnumerator, those correspond with fields inside of this class, I will use CrushBlock.AttackSequence as an example:
-    //     // see the image below
-    //     // cursor.Emit(OpCodes.Ldarg_0); 
-    //     // cursor.Emit(OpCodes.Ldfld, declaringType.GetField("<slowing>5__2", pub_nonpub_inst));
-    //     // It's best to ignore the `state` and `current` variables, unless you already understand exactly what an IEnumerator is doing
-    // }
-
     // private static void blockMaddyReset(ILContext il)
     // {
     //     ILCursor c = new ILCursor(il);
@@ -345,133 +292,8 @@ public class CustomChapterPanel {
     //     }
     //     return orig;
     // }
-    //
-    // public static bool canShowCheckpoint(AreaKey area, List<string> names, int index) {
-    //     if (index == 0) return true;
-    //     if (index < 0 || index >= names.Count) return false;
-    //     return SaveData.Instance.Areas_Safe[area.ID]
-    //         .Modes[(int)area.Mode].Checkpoints.Contains(names[index]);
-    // }
-    // //this could be done with il hooks. but why
-    // private static float targetHeight;
-    // private static CheckpointMetadata.RBHPos prevOption = null;
-    // private static IEnumerator swapMixin(On.Celeste.OuiChapterPanel.orig_SwapRoutine orig, OuiChapterPanel self) {
-    //     if (!ReallyBigHelperModule.chapterData.ContainsKey(self.Area.SID)) {
-    //         yield return new SwapImmediately(orig(self));
-    //     } else {
-    //         if (self.option < 0) self.option = 0;
-    //         else if (self.option >= self.options.Count) self.option = self.options.Count - 1;
-    //         
-    //         var fromHeight = self.height;
-    //         targetHeight = 540;
-    //         if (self.selectingMode != storedFakeSwap.Contains(self)) {
-    //             if(positions.TryGetValue(self, out var position) || isRoot(self, ref position)) {
-    //                 position.transitionAmt = 1;
-    //
-    //                 var first = true;
-    //                 foreach (var chapter in position.Chapters) {
-    //                     if (chapter.selected || first) {
-    //                         switch (chapter.displayType) {
-    //                             case CheckpointMetadata.DisplayType.INFO: targetHeight = 540; break;
-    //                             case CheckpointMetadata.DisplayType.PREVIEW: targetHeight = 730; break;
-    //                             default: targetHeight = 300; break;
-    //                         }
-    //
-    //                         if (chapter.selected) break;
-    //                     }
-    //
-    //                     first = false;
-    //                 }
-    //             }
-    //         }
-    //         self.resizing = true;
-    //         self.PlayExpandSfx(fromHeight, targetHeight);
-    //         var offset = 800f;
-    //         float p;
-    //         for (p = 0.0f; p < 1.0; p += Engine.DeltaTime * 4f) {
-    //             yield return null;
-    //             self.contentOffset.X = (float)(440.0 + offset * Ease.CubeIn(p));
-    //             //self.height = MathHelper.Lerp(fromHeight, toHeight, Ease.CubeOut(p * 0.5f));
-    //         }
-    //         
-    //         if (!storedFakeSwap.Remove(self))
-    //             self.selectingMode = !self.selectingMode;
-    //         
-    //         if (!self.selectingMode) {
-    //             if(positions.TryGetValue(self, out var position) || isRoot(self, ref position)) {
-    //                 self.checkpoints.Clear();
-    //
-    //                 var checkpointNames = new List<string>();
-    //                 checkpointNames.Add(null);
-    //                 foreach (var checkpoint in AreaData.Get(self.Area).Mode[(int)self.Area.Mode].Checkpoints)
-    //                     checkpointNames.Add(checkpoint.Level);
-    //
-    //                 foreach (var section in position.Chapters) {
-    //                     if (!SaveData.Instance.DebugMode && !SaveData.Instance.CheatMode) {
-    //                         if (section.Chapters.Count > 0) {
-    //                             var valid = false;
-    //                             foreach (var id in section.allIds()) {
-    //                                 if (canShowCheckpoint(self.Area, checkpointNames, id)) {
-    //                                     valid = true;
-    //                                     break;
-    //                                 }
-    //                             }
-    //
-    //                             if (!valid) {
-    //                                 continue;
-    //                             }
-    //                         }
-    //                         else if (!canShowCheckpoint(self.Area, checkpointNames, section.id)) {
-    //                             continue;
-    //                         }
-    //                     }
-    //
-    //                     var textLabel = section.text;
-    //                     if (textLabel == null && section.Chapters.Count == 0 &&
-    //                         section.id >= 0 && section.id < checkpointNames.Count) {
-    //                         textLabel = checkpointNames[section.id];
-    //                     }
-    //
-    //                     self.checkpoints.Add(section.getOption(self, position, textLabel,
-    //                         (section.id >= 0 && section.id < checkpointNames.Count)
-    //                             ? checkpointNames[section.id]
-    //                             : null, checkpointNames));
-    //                 }
-    //
-    //                 self.option = self.checkpoints.Count - 1;
-    //                 for (int i = 0; i < position.Chapters.Count; i++) {
-    //                     if (position.Chapters[i].selected) {
-    //                         self.option = i;
-    //                         break;
-    //                     }
-    //                 }
-    //
-    //                 if (self.option >= self.options.Count) self.option = self.options.Count - 1; //todo
-    //
-    //                 for (var index = 0; index < self.checkpoints.Count - 1; ++index)
-    //                     self.options[index].CheckpointSlideOut = 1f;
-    //                 for (var index = 0; index < self.options.Count; ++index)
-    //                     self.options[index].SlideTowards(index, self.options.Count, true);
-    //
-    //                 targetHeight = self.GetModeHeight();
-    //             }
-    //         }
-    //
-    //         self.options[self.option].Pop = 1f;
-    //         for (p = 0.0f; p < 1.0; p += Engine.DeltaTime * 4f) {
-    //             yield return null;
-    //             //self.height = MathHelper.Lerp(fromHeight, toHeight, Ease.CubeOut(Math.Min(1f, (float)(0.5 + p * 0.5))));
-    //             self.contentOffset.X = (float)(440.0 + offset * (1.0 - Ease.CubeOut(p)));
-    //         }
-    //
-    //         self.contentOffset.X = 440f;
-    //         //self.height = toHeight;
-    //         self.Focused = true;
-    //         self.resizing = false;
-    //     }
-    // }
-    //
-    private static bool[] getBerryList(OuiChapterPanel self, CheckpointMetadata.RBHPos position, out int trueBerryCount) {
+    
+    private static bool[] GetBerryList(OuiChapterPanel self, CheckpointMetadata.RBHPos position, out int trueBerryCount) {
         var mode = (int) self.Area.Mode;
         var subchapterIds = position.allIds().ToList().FindAll(id => id>=0);
     
@@ -510,176 +332,105 @@ public class CustomChapterPanel {
     
         return berryList;
     }
-    //
-    // private static void drawCheckpointMixin(ILContext ctx) {
-    //     var cursor = new ILCursor(ctx);
-    //     // IL_000d: callvirt     instance class Monocle.MTexture Celeste.OuiChapterPanel::GetCheckpointPreview(valuetype Celeste.AreaKey, string)
-    //     cursor.GotoNext(MoveType.After, instr =>
-    //         instr.MatchCallvirt<OuiChapterPanel>("GetCheckpointPreview"));
-    //     cursor.EmitLdarg2();
-    //     cursor.EmitLdarg0();
-    //     cursor.EmitDelegate(polaroidCustomPolaroid);
-    //     
-    //     // IL_012e: ldfld        bool Celeste.SaveData::DebugMode
-    //     cursor.GotoNext(MoveType.After, instr => instr.MatchLdfld<SaveData>("DebugMode"));
-    //     cursor.EmitPop();
-    //     cursor.EmitLdcI4(1);
-    //     
-    //     // IL_0240: ldloc.1      // checkpointRotation
-    //     // IL_0241: ldc.r4       1
-    //     // IL_0246: call         valuetype [FNA]Microsoft.Xna.Framework.Vector2 Monocle.Calc::AngleToVector(float32, float32)
-    //     cursor.GotoNext(MoveType.After,
-    //         instr => instr.MatchLdloc1(),
-    //         instr => instr.MatchLdcR4(1),
-    //         instr => instr.MatchCall("Monocle.Calc", "AngleToVector"));
-    //     cursor.EmitLdarg2();
-    //     cursor.EmitLdarg0();
-    //     cursor.EmitLdloca(7);
-    //     cursor.EmitLdloca(8);
-    //     cursor.EmitDelegate(polaroidReplaceBerries);
-    //     
-    //     // IL_0292: ldfld        int32 Celeste.AreaData::CassetteCheckpointIndex
-    //     // IL_0297: ldarg.3      // checkpointIndex
-    //     // IL_0298: bne.un.s     IL_0300
-    //     cursor.GotoNext(MoveType.After,
-    //         instr => instr.MatchLdfld<AreaData>("CassetteCheckpointIndex"),
-    //         instr => instr.MatchLdarg3(),
-    //         instr => instr.MatchBneUn(out var _));
-    //     cursor.GotoPrev(MoveType.Before, instr => instr.MatchBneUn(out var _));
-    //     cursor.EmitPop();
-    //     cursor.EmitPop();
-    //     cursor.EmitLdcI4(0);
-    //     cursor.EmitLdcI4(1);
-    // }
-    //
-    // private static MTexture polaroidCustomPolaroid(MTexture orig, OuiChapterPanel.Option option, OuiChapterPanel self) {
-    //     if (!(option is CustomCheckpointOption customOption)) return orig;
-    //     return MTN.Checkpoints[Path.Join(self.Area.SID, customOption.position.text).Replace('\\', '/')];
-    // }
-    //
-    // private static void polaroidReplaceBerries(OuiChapterPanel.Option option, OuiChapterPanel self,
-    //     ref int length, ref bool[] strawberryArray) {
-    //     if (!(option is CustomCheckpointOption customOption)) return;
-    //     strawberryArray = getBerryList(self, customOption.position, out int _);
-    //     length = strawberryArray.Length;
-    // }
-    //
-    // private static void startMixin(On.Celeste.OuiChapterPanel.orig_Start orig, OuiChapterPanel self,
-    //     string id) {
-    //     if (id == null || id != reallyBigSectionName) {
-    //         orig(self, id);
-    //         return;
-    //     }
-    //
-    //     var next = (self.options[self.option] as CustomCheckpointOption).position;
-    //     if (next.Chapters.Count < 1) return;
-    //
-    //     foreach (var group in positions[self].Chapters) group.selected = false;
-    //     positions[self] = next;
-    //     positions[self].selected = true;
-    //     storedFakeSwap.Add(self);//to counteract the swapping back
-    //     prevOption = positions.TryGetValue(self, out var pos) ? pos : null;
-    //     Audio.Play("event:/ui/world_map/chapter/level_select");
-    //     self.Swap();
-    // }
-    //
-    // private static IEnumerator leaveMixin(On.Celeste.OuiChapterPanel.orig_Leave orig, OuiChapterPanel self, Oui next) {
-    //     positions.Remove(self);
-    //     prevOption = null;
-    //     optionsCorrect.Clear();
-    //     return orig(self, next);
-    // }
-    //
-    // private static void onLeftOrRight(OuiChapterPanel self) {
-    //     if (positions.TryGetValue(self, out var position)) {
-    //         position.transitionAmt = 1;
-    //         targetHeight = self.GetModeHeight();
-    //     }
-    // }
-    //
-    // private static void clearRoot() {
-    //     root = null;
-    // }
-    //
-    // private static void setPrevOption(OuiChapterPanel self) {
-    //     if (positions.TryGetValue(self, out var pos)) {
-    //         // Changed because the old one crashed when not all checkpoints were unlocked
-    //         prevOption = (self.checkpoints[self.option] as CustomCheckpointOption).position;
-    //     }
-    // }
-    // private static void interceptBack(OuiChapterPanel self) {
-    //     if (positions.ContainsKey(self)){
-    //         storedFakeSwap.Add(self); //to couteract the swapping back
-    //         foreach (var group in positions[self].Chapters) group.selected = false;
-    //         positions[self].Chapters[self.option].selected = true;
-    //         positions[self] = positions[self].parent;
-    //     }
-    // }
-    // private static void updateMountain(OuiChapterPanel self) {
-    //     var isCustomPos = positions.TryGetValue(self, out var position);
-    //     var isCustomRoot = !isCustomPos && isRoot(self, ref position);
-    //     
-    //     if (isCustomPos || isCustomRoot) {
-    //         if (storedFakeSwap.Contains(self)) return;
-    //         // position?.Chapters[self.option]
-    //         var selected = isCustomRoot ? position : position?.Chapters[self.option];
-    //         
-    //         var mountainData = selected?.GetMountain();
-    //         if (mountainData != null) {
-    //             self.Overworld.Mountain.EaseCamera(self.Area.ID,
-    //                 self.EnteringChapter ? mountainData.Zoom.Convert() : mountainData.Select.Convert(),
-    //                 null, true);
-    //             self.Overworld.Mountain.Model.EaseState(mountainData.State);
-    //
-    //             if (mountainData != currentMountain) {
-    //                 self.Overworld.Maddy.Hide();
-    //                 currentMountain = mountainData;
-    //             }else if(self.Overworld.Maddy.alpha == 0) {
-    //                 self.Overworld.Maddy.Position = new Vector3(
-    //                     mountainData.Cursor.Length >= 1 ? mountainData.Cursor[0] : 0, 
-    //                     mountainData.Cursor.Length >= 2 ? mountainData.Cursor[1] : 0, 
-    //                     mountainData.Cursor.Length >= 3 ? mountainData.Cursor[2] : 0);
-    //                 self.Overworld.Maddy.Running();
-    //             }
-    //         }
-    //         else {
-    //             currentMountain = null;
-    //             // self.Overworld.Maddy.Hide();
-    //         }
-    //         
-    //         //--
-    //
-    //         if (position.transitionAmt!=0) { //!self.selectingMode && !self.resizing && 
-    //             self.height = MathHelper.Lerp(self.height, targetHeight,
-    //                 Ease.CubeOut((1 - position.transitionAmt)*0.5f));
-    //             position.transitionAmt -= Engine.DeltaTime;
-    //         }
-    //
-    //         if (position.transitionAmt < 0.001) {
-    //             position.transitionAmt = 0;
-    //         }
-    //         
-    //         //--
-    //         
-    //         // if(self.options[self.option] is CustomCheckpointOption customOption && customOption.position != null)
-    //         //     updateBerryList(self, self.options[self.option] as CustomCheckpointOption);
-    //     }
-    //     else {
-    //         currentMountain = null;
-    //     }
-    // }
-    //
-    // private static void textureMixin(ILContext ctx) {
-    //     var cursor = new ILCursor(ctx);
-    //
-    //     cursor.GotoNext(MoveType.Before, instr => instr.MatchStloc0());
-    //     cursor.EmitDelegate(customMarkerTexture);
-    // }
-    //
-    // private static string customMarkerTexture(string dfault) {
-    //     return currentMountain?.MarkerTexture ?? dfault;
-    // }
-    //
+    
+    private static void DrawCheckpointMixin(ILContext ctx) {
+        var cursor = new ILCursor(ctx);
+        // IL_000d: callvirt     instance class Monocle.MTexture Celeste.OuiChapterPanel::GetCheckpointPreview(valuetype Celeste.AreaKey, string)
+        cursor.GotoNext(MoveType.After, instr =>
+            instr.MatchCallvirt<OuiChapterPanel>("GetCheckpointPreview"));
+        cursor.EmitLdarg2();
+        cursor.EmitLdarg0();
+        cursor.EmitDelegate(PolaroidCustomPolaroid);
+        
+        // IL_012e: ldfld        bool Celeste.SaveData::DebugMode
+        cursor.GotoNext(MoveType.After, instr => instr.MatchLdfld<SaveData>("DebugMode"));
+        cursor.EmitLdarg0();
+        cursor.EmitDelegate(ShowChapterAnyways);//todo: short circuit this sooner
+        
+        // IL_0240: ldloc.1      // checkpointRotation
+        // IL_0241: ldc.r4       1
+        // IL_0246: call         valuetype [FNA]Microsoft.Xna.Framework.Vector2 Monocle.Calc::AngleToVector(float32, float32)
+        cursor.GotoNext(MoveType.After,
+            instr => instr.MatchLdloc1(),
+            instr => instr.MatchLdcR4(1),
+            instr => instr.MatchCall("Monocle.Calc", "AngleToVector"));
+        cursor.EmitLdarg2();
+        cursor.EmitLdarg0();
+        cursor.EmitLdloca(7);
+        cursor.EmitLdloca(8);
+        cursor.EmitDelegate(PolaroidReplaceBerries);
+        
+        // IL_0292: ldfld        int32 Celeste.AreaData::CassetteCheckpointIndex
+        // IL_0297: ldarg.3      // checkpointIndex
+        // IL_0298: bne.un.s     IL_0300
+        // cursor.GotoNext(MoveType.After,
+        //     instr => instr.MatchLdfld<AreaData>("CassetteCheckpointIndex"),
+        //     instr => instr.MatchLdarg3(),
+        //     instr => instr.MatchBneUn(out _));
+        // cursor.GotoPrev(MoveType.Before, instr => instr.MatchBneUn(out _));
+        // cursor.EmitPop();
+        // cursor.EmitPop();
+        // cursor.EmitLdcI4(0);
+        // cursor.EmitLdcI4(1); //todo: handle cassette appropriately
+    }
+    
+    private static MTexture PolaroidCustomPolaroid(MTexture orig, OuiChapterPanel.Option option, OuiChapterPanel self) {
+	    if (!IsCustom(option, out var position)) return orig;
+        return MTN.Checkpoints[Path.Join(self.Area.SID, position.DialogKey).Replace('\\', '/')];
+    }
+
+    private static bool ShowChapterAnyways(bool orig, OuiChapterPanel self) {
+	    if (IsCustom(self)) return false;
+	    return orig;
+    }
+    
+    private static void PolaroidReplaceBerries(OuiChapterPanel.Option option, OuiChapterPanel self,
+        ref int length, ref bool[] strawberryArray) {
+	    if (!IsCustom(option, out var position)) return;
+        strawberryArray = GetBerryList(self, position, out _);
+        length = strawberryArray.Length;
+    }
+
+    private static void UpdateMountain(OuiChapterPanel self) {
+	    if (!IsCustom(self.options[self.option], out var position)) {
+		    currentMountain = null;
+		    return;
+	    }
+        
+        var mountainData = position.GetMountain();
+        if (mountainData != null) {
+            self.Overworld.Mountain.EaseCamera(self.Area.ID,
+                self.EnteringChapter ? mountainData.Zoom.Convert() : mountainData.Select.Convert(),
+                null, true);
+            self.Overworld.Mountain.Model.EaseState(mountainData.State);
+
+            if (mountainData != currentMountain) {
+                self.Overworld.Maddy.Hide();
+                currentMountain = mountainData;
+            }else if(self.Overworld.Maddy.alpha == 0) {
+                self.Overworld.Maddy.Position = new Vector3(
+                    mountainData.Cursor.Length >= 1 ? mountainData.Cursor[0] : 0, 
+                    mountainData.Cursor.Length >= 2 ? mountainData.Cursor[1] : 0, 
+                    mountainData.Cursor.Length >= 3 ? mountainData.Cursor[2] : 0);
+                self.Overworld.Maddy.Running();
+            }
+        }else {
+            currentMountain = null;
+            // self.Overworld.Maddy.Hide();
+        }
+    }
+    
+    private static void TextureMixin(ILContext ctx) {
+        var cursor = new ILCursor(ctx);
+    
+        cursor.GotoNext(MoveType.Before, instr => instr.MatchStloc0());
+        cursor.EmitDelegate(CustomMarkerTexture);
+    }
+    
+    private static string CustomMarkerTexture(string dfault) {
+        return currentMountain?.MarkerTexture ?? dfault;
+    }
+    
     private static void RenderMixin(ILContext ctx) {
         var cursor = new ILCursor(ctx);
         var first = cursor.Next;
@@ -691,21 +442,21 @@ public class CustomChapterPanel {
 	               instr => instr.MatchCallvirt<List<OuiChapterPanel.Option>>("get_Item"),
 	               instr => instr.MatchLdloc0())) {
 	        cursor.EmitLdarg0();
-	        cursor.EmitDelegate(replaceOptionPos);
-        };
+	        cursor.EmitDelegate(ReplaceOptionPos);
+        }
         cursor.Goto(first);
         
         cursor.GotoNext(MoveType.Before,
             instr => instr.MatchStloc(2));
         cursor.Emit(OpCodes.Ldarg_0);
         cursor.Emit(OpCodes.Ldc_I4_1);
-        cursor.EmitDelegate(reskinCard);
+        cursor.EmitDelegate(ReskinCard);
     
         cursor.GotoNext(MoveType.Before,
             instr => instr.MatchStloc(3));
         cursor.Emit(OpCodes.Ldarg_0);
         cursor.Emit(OpCodes.Ldc_I4_0);
-        cursor.EmitDelegate(reskinCard);
+        cursor.EmitDelegate(ReskinCard);
         
         // IL_024a: callvirt     instance !0/*class Celeste.OuiChapterPanel/Option*/ class [System.Collections]System.Collections.Generic.List`1<class Celeste.OuiChapterPanel/Option>::get_Item(int32)
         // IL_024f: ldfld        string Celeste.OuiChapterPanel/Option::Label
@@ -732,7 +483,7 @@ public class CustomChapterPanel {
         return orig || IsCustom(self);
     }
 
-    private static Vector2 replaceOptionPos(Vector2 orig, OuiChapterPanel self) {
+    private static Vector2 ReplaceOptionPos(Vector2 orig, OuiChapterPanel self) {
 	    if (!_verticalSwapping && IsCustom(self)) return new Vector2(self.Position.X + 440, orig.Y);
 		return orig;
     }
@@ -745,7 +496,7 @@ public class CustomChapterPanel {
     private static Sprite _customHeartSprite;
     private static string _customHeartSpritePath;
     
-    private static bool shouldShowHeart(CheckpointMetadata.RBHPos position, AreaKey area) {
+    private static bool ShouldShowHeart(CheckpointMetadata.RBHPos position, AreaKey area) {
 	    switch (position.ShowHeartWhen) {
 		    case "default":
 			    if(position.MHH_HeartID != null) {
@@ -760,12 +511,12 @@ public class CustomChapterPanel {
 					    position.allIds().ToList().FindAll(id => id >= 0));
 		    case "all children": 
 			    foreach(var child in position.Chapters)
-				    if (!shouldShowHeart(child, area))
+				    if (!ShouldShowHeart(child, area))
 					    return false;
 			    return true;
 		    case "any children": 
 			    foreach(var child in position.Chapters)
-				    if (shouldShowHeart(child, area))
+				    if (ShouldShowHeart(child, area))
 					    return true;
 			    return false;
 	    }
@@ -783,7 +534,7 @@ public class CustomChapterPanel {
 	            self.deaths.Visible = true;
 	            self.heart.Visible = true;
         
-                if (shouldShowHeart(position, self.Area)) {
+                if (ShouldShowHeart(position, self.Area)) {
                     self.strawberriesOffset = new Vector2(120f, -40f);
                     self.deathsOffset = new Vector2(120f, 40.0f);
                     if (position.HeartTexture != null) {
@@ -812,7 +563,7 @@ public class CustomChapterPanel {
 	            if (_customHeartSprite != null)
 		            _customHeartSprite.Position = self.heart.Position;
                 
-                var berries = getBerryList(self, position, out int berryCount);
+                var berries = GetBerryList(self, position, out int berryCount);
                 self.strawberries.Amount = berryCount;
                 self.strawberries.OutOf = berries.Length;
                 self.deaths.icon = position.DeathIcon;
@@ -838,10 +589,8 @@ public class CustomChapterPanel {
     
         return false;
     }
-    //
-    // private static string lastTopCard = "areaselect/cardtop";
-    // private static string lastTCard = "areaselect/card";
-    private static MTexture reskinCard(MTexture orig, OuiChapterPanel self, bool top) {
+    
+    private static MTexture ReskinCard(MTexture orig, OuiChapterPanel self, bool top) {
 	    if (!IsCustom(self)) return orig;
     
 	    var position = _overrideRender ?? CheckpointMetadata.RBHPos.GetRBHPos(self.options[self.option]);
@@ -859,80 +608,4 @@ public class CustomChapterPanel {
 	    }
 	    return GFX.Gui[top ? "areaselect/cardtop" : "areaselect/card"];
     }
-    //
-    // private static void customHeartUpdate(On.Celeste.OuiChapterPanel.orig_Update orig, OuiChapterPanel self) {
-    //     if (self.initialized) {
-    //         if(customHeartSprite1!=null) customHeartSprite1.Update();
-    //         if(customHeartSprite2!=null) customHeartSprite2.Update();
-    //     }
-    //     orig(self);
-    // }
-    //
-    // public static CheckpointMetadata.Final EnteringPosition;
-    // private static IEnumerator customStartRoutine(On.Celeste.OuiChapterPanel.orig_StartRoutine orig, OuiChapterPanel self, string checkpoint) {
-    //     if (positions.TryGetValue(self, out var position) && position.Chapters.Count>0) {
-    //         EnteringPosition = position.Chapters.Find(final => final.customOption != null && final.customOption.CheckpointLevelName == checkpoint);
-    //     } else {
-    //         EnteringPosition = null;
-    //     }
-    //
-    //     yield return new SwapImmediately(orig(self, checkpoint));
-    // }
-    //
-    // private static void customLevelEnter(On.Celeste.LevelEnter.orig_Go orig, Session session, bool fromSaveData) {
-    //     while (EnteringPosition != null) {
-    //         foreach(var flag in EnteringPosition.flags)
-    //             session.SetFlag(flag);
-    //         EnteringPosition = EnteringPosition.parent;
-    //     }
-    //     EnteringPosition = null;
-    //     prevOption = null;
-    //
-    //     orig(session, fromSaveData);
-    // }
-    //
-    //
-    // private static int getHeightMixin(On.Celeste.OuiChapterPanel.orig_GetModeHeight orig, OuiChapterPanel self) {
-    //     if (positions.ContainsKey(self)) {
-    //         if (self.option >= 0 && self.option < self.options.Count) {
-    //             switch ((self.options[self.option] as CustomCheckpointOption)?.position.displayType) {
-    //                 case CheckpointMetadata.DisplayType.INFO: return 540;
-    //                 case CheckpointMetadata.DisplayType.PREVIEW: return 730;
-    //                 case CheckpointMetadata.DisplayType.NONE: return 300;
-    //             }
-    //         }
-    //
-    //         return 540;
-    //     }
-    //
-    //     return orig(self);
-    // }
-    //
-    // private static OuiChapterPanel root = null;
-    // private static IEnumerator coverInit(On.Celeste.OuiChapterPanel.orig_Enter orig, OuiChapterPanel self, Oui from) {
-    //     root = self;
-    //     prevOption = null;
-    //     return new SwapImmediately(orig(self, from));
-    // }
-    //
-    // private static bool isRoot(OuiChapterPanel self) {
-    //     if (self == root && root != null) {
-    //         return ReallyBigHelperModule.chapterData.TryGetValue(self.Area.SID, out var meta) &&
-    //                meta[(int)self.Area.Mode].Root() != null;
-    //     }
-    //
-    //     return false;
-    // }
-    // private static bool isRoot(OuiChapterPanel self, ref CheckpointMetadata.Final pos) {
-    //     var isReallyRoot = isRoot(self);
-    //     if(isReallyRoot)
-    //         pos=ReallyBigHelperModule.chapterData.TryGetValue(self.Area.SID, out var meta) ? meta[(int)self.Area.Mode].Root() : null;
-    //     return isReallyRoot;
-    // }
-    //
-    // private static bool setRoot(On.Celeste.OuiChapterPanel.orig_IsStart orig, OuiChapterPanel self, Overworld overworld, Overworld.StartMode start) {
-    //     var toReturn = orig(self, overworld, start);
-    //     if (toReturn) root = self;
-    //     return toReturn;
-    // }
 }
