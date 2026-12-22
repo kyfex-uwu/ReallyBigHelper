@@ -144,18 +144,10 @@ public class CustomChapterPanel {
 
 		    for (int index = 0; index < self.options.Count; ++index)
 			    self.options[index].SlideTowards(index, self.options.Count, true);
-			
-		    // todo: store this kinda
-		    // if (!self.RealStats.Modes[(int) self.Area.Mode].Completed && !SaveData.Instance.DebugMode && !SaveData.Instance.CheatMode) {
-		    // 	self.option = self.checkpoints.Count - 1;
-		    // 	for (int index = 0; index < self.checkpoints.Count - 1; ++index)
-		    // 	    self.options[index].CheckpointSlideOut = 1f;
-		    // }else self.option = 0;
-		    self.option = 0;
-	    }else {
-		    self.option = self.options.FindIndex(option => IsCustom(option, out var pos) && pos == nextPos);
-		    if (self.option == -1) self.option = 0;
 	    }
+	    self.option = self.options.FindIndex(option => IsCustom(option, out var pos) && pos == nextPos);
+	    if (self.option == -1) self.option = 0;
+	    
 	    self.options[self.option].Pop = 1f;
 	    for (p = 0.0f; p < 1.0; p = instant ? 1 : p + Engine.DeltaTime * 4f) {//goes the rest of the way
 		    if(!instant) yield return null;
@@ -751,6 +743,7 @@ public class CustomChapterPanel {
     }
     
     private static Sprite _customHeartSprite;
+    private static string _customHeartSpritePath;
     
     private static bool shouldShowHeart(CheckpointMetadata.RBHPos position, AreaKey area) {
 	    switch (position.ShowHeartWhen) {
@@ -793,9 +786,14 @@ public class CustomChapterPanel {
                 if (shouldShowHeart(position, self.Area)) {
                     self.strawberriesOffset = new Vector2(120f, -40f);
                     self.deathsOffset = new Vector2(120f, 40.0f);
-                    if (position.HeartTexture != null && _customHeartSprite?.Path != position.HeartTexture) {
-	                    _customHeartSprite = GFX.GuiSpriteBank.Create(position.HeartTexture);
-	                    _customHeartSprite.Play("spin");
+                    if (position.HeartTexture != null) {
+	                    if(_customHeartSpritePath != position.HeartTexture) {
+		                    if(_customHeartSprite != null) self.Remove(_customHeartSprite);
+		                    _customHeartSprite = GFX.GuiSpriteBank.Create(position.HeartTexture);
+		                    self.Add(_customHeartSprite);
+		                    _customHeartSpritePath = position.HeartTexture;
+		                    _customHeartSprite.Play("spin");
+	                    }
 	                    self.heart.Visible = false;
                     }
                     
@@ -803,14 +801,16 @@ public class CustomChapterPanel {
                     self.strawberriesOffset = new Vector2(0f, -40f);
                     self.deathsOffset = new Vector2(0f, 40.0f);
                     self.heart.Visible = false;
+                    self.Remove(_customHeartSprite);
                     _customHeartSprite = null;
+                    _customHeartSpritePath = null;
                 }
                 var rootPos = self.contentOffset + new Vector2(0.0f, 170f);
                 self.strawberries.Position = rootPos + self.strawberriesOffset;
                 self.deaths.Position = rootPos + self.deathsOffset;
                 self.heart.Position = rootPos + self.heartOffset;
-	            if (_customHeartSprite != null) 
-		            _customHeartSprite.Position = self.heart.Position + self.Position;
+	            if (_customHeartSprite != null)
+		            _customHeartSprite.Position = self.heart.Position;
                 
                 var berries = getBerryList(self, position, out int berryCount);
                 self.strawberries.Amount = berryCount;
@@ -820,7 +820,6 @@ public class CustomChapterPanel {
                     .getDeaths(position.allIds().ToList().FindAll(id => id>=0));
                 self.deaths.flashTimer = 0;
                 self.Components.Render();
-	            _customHeartSprite?.Render();
         
                 break;
             case CheckpointMetadata.DisplayTypes.PREVIEW:

@@ -318,8 +318,8 @@ public class CheckpointMetadata {
         }
 
         if (root.Theme.TryGetValue(this._iconName, out var v)) {
-            this.IconColor = v.IconColor;
-            this.TabColor = v.TabColor;
+            this.IconColor ??= v.IconColor;
+            this.TabColor ??= v.TabColor;
             this.TabTexture ??= v.TabTexture;
         }
         if (this.TabColor == null) {
@@ -468,6 +468,8 @@ public class CheckpointMetadata {
         }
 
         public string Label(AreaKey area) {
+            if (this.DialogKey.StartsWith("/"))
+                return Dialog.Clean(this.DialogKey.Substring(1));
             return Dialog.Clean($"ReallyBigHelper_{area.SID}_{this.DialogKey}");
         }
 
@@ -503,7 +505,7 @@ public class CheckpointMetadata {
                 -1 => this.Chapters.Any(child => child.shouldShow(areaKey)),
                 0 => true,
                 _ => SaveData.Instance.Areas_Safe[areaKey.ID].Modes[(int)areaKey.Mode].Checkpoints
-                    .Contains(AreaData.Get(areaKey).Mode[(int)areaKey.Mode].Checkpoints.TryGet(this.Id)?.Level)
+                    .Contains(AreaData.Get(areaKey).Mode[(int)areaKey.Mode].Checkpoints.TryGet(this.Id-1)?.Level)
             };
         }
 
