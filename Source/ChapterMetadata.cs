@@ -446,12 +446,14 @@ public class CheckpointMetadata {
             if (SaveData.Instance.DebugMode || SaveData.Instance.CheatMode) return this.Chapters;
             return this.Chapters.FindAll(chapter => chapter.shouldShow(area));
         }
+
+        public OuiChapterPanel.Option StaleOption;
         public OuiChapterPanel.Option CreateOption(AreaKey area) {
             var toReturn = new OuiChapterPanel.Option() {
                 // public string ID;
                 Bg = this.TabTexture,
                 BgColor = this.TabColor,
-                Label = Dialog.Clean($"ReallyBigHelper_{area.SID}_{this.DialogKey}"),
+                Label = this.Label(area),
                 Icon = this.Icon,
                 CheckpointLevelName = (this.Chapters.Count == 0
                     ? AreaData.Get(area).Mode.TryGet((int)area.Mode)?.Checkpoints.TryGet(this.Id)?.Level ?? ""
@@ -461,7 +463,12 @@ public class CheckpointMetadata {
                 Large = false,
                 Siblings = this.Chapters.FindAll(rbhPos=>rbhPos.shouldShow(area)).Count,
             };
+            this.StaleOption = toReturn;
             return AssignPosition(toReturn, this);
+        }
+
+        public string Label(AreaKey area) {
+            return Dialog.Clean($"ReallyBigHelper_{area.SID}_{this.DialogKey}");
         }
 
         public static OuiChapterPanel.Option AssignPosition(OuiChapterPanel.Option self, RBHPos position) {
