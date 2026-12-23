@@ -20,35 +20,27 @@ public class ThemeData {
     public static Dictionary<string, ThemeData> Apply(Dictionary<string, ThemeData> custom) {
         var toReturn = new Dictionary<string, ThemeData>{
             {"checkpoint", new ThemeData{
-                TabColor = "3C6180",
                 IconColor = "172B48",
             }},
             {"easy", new ThemeData{
-                TabColor = "668dad",
                 IconColor = "273d5c",
             }},
             {"hard", new ThemeData{
-                TabColor = "454c85",
                 IconColor = "161c4a",
             }},
             {"startpoint", new ThemeData{
-                TabColor = "EABE26",
                 IconColor = "432007",
             }},
             {"checkpoints", new ThemeData{
-                TabColor = "6f3C80",
                 IconColor = "311748",
             }},
             {"circle", new ThemeData{
-                TabColor = "72975C",
                 IconColor = "2A5312",
             }},
             {"heart", new ThemeData{
-                TabColor = "E483B4",
                 IconColor = "8F226D",
             }},
             {"berry", new ThemeData{
-                TabColor = "DA6178",
                 IconColor = "5C151A",
             }},
             
@@ -265,6 +257,8 @@ public class CheckpointMetadata {
     public List<SpecialBerryIdentifier> SpecialBerries = new();
     public string HeartTexture;
     public string ShowHeartWhen="default";
+
+    public bool Large = false;
     
     //--
 
@@ -361,7 +355,8 @@ public class CheckpointMetadata {
             this.Mountain, this.MhhHeartId,
             this.SpecialBerries, this.HeartTexture,
             this.ShowHeartWhen ?? "heart", this.PanelColor,
-            this._deathIcon, this.ShowChapterWhen);
+            this._deathIcon, this.ShowChapterWhen,
+            this.Large);
         foreach (var chapter in this.Chapters) chapter.GiveParent(this.Cleaned);
 
         return this.Cleaned;
@@ -399,7 +394,8 @@ public class CheckpointMetadata {
         public RBHPos parent;
         public MTexture DeathIcon;
         
-        private string ShowChapterWhen;
+        public string ShowChapterWhen;
+        public bool Large;
 
         public MapMetaMountain GetMountain() {
             if (this.Mountain == null) {
@@ -417,7 +413,8 @@ public class CheckpointMetadata {
             string mhhId,
             List<SpecialBerryIdentifier> specialBerries,
             string heartTexture, string showHeartWhen, List<PanelStyle> panelColor,
-            MTexture deathIcon, string showChapterWhen) {
+            MTexture deathIcon, string showChapterWhen,
+            bool large) {
             this.TabColor = tabColor;
             this.IconColor = iconColor;
             this.TabTexture = tab;
@@ -434,6 +431,7 @@ public class CheckpointMetadata {
             this.PanelColor = panelColor;
             this.DeathIcon = deathIcon;
             this.ShowChapterWhen = showChapterWhen.ToLower();
+            this.Large = large;
         }
 
         private static string _chapterOptionRBHPos = "ReallyBigHelper_ChapterOptionRBHPos";
@@ -460,8 +458,8 @@ public class CheckpointMetadata {
                     : ""),
                 CheckpointRotation = Calc.Random.Choose(-1, 1) * Calc.Random.Range(0.05f, 0.2f),
                 CheckpointOffset = new Vector2(Calc.Random.Range(-16, 16), Calc.Random.Range(-16, 16)),
-                Large = false,
                 Siblings = this.parent?.Chapters.FindAll(rbhPos=>rbhPos.shouldShow(area)).Count ?? 0,
+                Large = this.Large,
             };
             this.StaleOption = toReturn;
             return AssignPosition(toReturn, this);
@@ -479,26 +477,23 @@ public class CheckpointMetadata {
         }
 
         public bool shouldShow(AreaKey areaKey) {
+            if (SaveData.Instance.DebugMode || SaveData.Instance.CheatMode) return true;
+            
             var area = AreaData.Get(areaKey);
             if (Regex.IsMatch(this.ShowChapterWhen, @"a[-_ ]?(side)?[-_ ]?complete") &&
-                !(SaveData.Instance.DebugMode || SaveData.Instance.CheatMode ||
-                 SaveData.Instance.Areas_Safe[areaKey.ID].Modes[0].Completed))
+                !SaveData.Instance.Areas_Safe[areaKey.ID].Modes[0].Completed)
                 return false;
             if (Regex.IsMatch(this.ShowChapterWhen, @"b[-_ ]?(side)?") && area.HasMode(AreaMode.BSide) &&
-                !(SaveData.Instance.DebugMode || SaveData.Instance.CheatMode ||
-                 SaveData.Instance.Areas_Safe[areaKey.ID].Cassette))
+                !SaveData.Instance.Areas_Safe[areaKey.ID].Cassette)
                 return false;
             if (Regex.IsMatch(this.ShowChapterWhen, @"b[-_ ]?(side)?[-_ ]?complete") &&
-                !(SaveData.Instance.DebugMode || SaveData.Instance.CheatMode ||
-                  SaveData.Instance.Areas_Safe[areaKey.ID].Modes.Length>=2 && SaveData.Instance.Areas_Safe[areaKey.ID].Modes[1].Completed))
+                SaveData.Instance.Areas_Safe[areaKey.ID].Modes.Length<2 && SaveData.Instance.Areas_Safe[areaKey.ID].Modes[1].Completed)
                 return false;
             if (Regex.IsMatch(this.ShowChapterWhen, @"c[-_ ]?(side)?") && area.HasMode(AreaMode.CSide) &&
-                !(SaveData.Instance.DebugMode || SaveData.Instance.CheatMode ||
-                 SaveData.Instance.UnlockedModes >= 3))
+                SaveData.Instance.UnlockedModes < 3)
                 return false;
             if (Regex.IsMatch(this.ShowChapterWhen, @"c[-_ ]?(side)?[-_ ]?complete") &&
-                !(SaveData.Instance.DebugMode || SaveData.Instance.CheatMode ||
-                  SaveData.Instance.Areas_Safe[areaKey.ID].Modes.Length>=3 && SaveData.Instance.Areas_Safe[areaKey.ID].Modes[2].Completed))
+                SaveData.Instance.Areas_Safe[areaKey.ID].Modes.Length<3 && SaveData.Instance.Areas_Safe[areaKey.ID].Modes[2].Completed)
                 return false;
             
             return this.Id switch {
