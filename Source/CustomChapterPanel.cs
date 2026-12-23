@@ -398,7 +398,7 @@ public class CustomChapterPanel {
 	    }
         
         var mountainData = position.GetMountain();
-        if (mountainData != null) {
+        if (mountainData != null && self.Overworld.Current == self) {
             self.Overworld.Mountain.EaseCamera(self.Area.ID,
                 self.EnteringChapter ? mountainData.Zoom.Convert() : mountainData.Select.Convert(),
                 null, true);
