@@ -30,5 +30,6 @@ Chapters:
     Chapters:
       - ChapterId: 0
         Text: AAAAaaaaaaaaaaaaaaaaaaaaaaaaa
+        StrawberryIcon: skull_expert
         DialogKey: eee
         DisplayType: info

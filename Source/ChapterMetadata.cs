@@ -220,6 +220,22 @@ public class CheckpointMetadata {
             this._deathIcon = GFX.Gui[path];
         }
     }
+    private string _strawberryIcon = "collectables/strawberry";
+    public string StrawberryIcon {
+        set {
+            var path = "collectables/ReallyBigHelper/" + value;
+            if (value.StartsWith("/")) {
+                switch (value.Substring(1)) {
+                    case "gold":
+                    case "golden":
+                        path = "collectables/goldBerry";
+                        break;
+                }
+            }
+
+            this._strawberryIcon = path;
+        }
+    }
 
     public string TabTexture;
 
@@ -362,7 +378,7 @@ public class CheckpointMetadata {
             this.SpecialBerries, this.HeartTexture,
             this.ShowHeartWhen ?? "heart", this.PanelColor,
             this._deathIcon, this.ShowChapterWhen,
-            this.Large);
+            this.Large, this._strawberryIcon);
         foreach (var chapter in this.Checkpoints) chapter.GiveParent(this.Cleaned);
 
         return this.Cleaned;
@@ -399,6 +415,7 @@ public class CheckpointMetadata {
         
         public RBHPos parent;
         public MTexture DeathIcon;
+        public string StrawberryIcon;
         
         public string ShowChapterWhen;
         public bool Large;
@@ -420,7 +437,8 @@ public class CheckpointMetadata {
             List<SpecialBerryIdentifier> specialBerries,
             string heartTexture, string showHeartWhen, List<PanelStyle> panelColor,
             MTexture deathIcon, string showChapterWhen,
-            bool large) {
+            bool large,
+            string strawberryIcon) {
             this.TabColor = tabColor;
             this.IconColor = iconColor;
             this.TabTexture = tab;
@@ -438,6 +456,7 @@ public class CheckpointMetadata {
             this.DeathIcon = deathIcon;
             this.ShowChapterWhen = showChapterWhen.ToLower();
             this.Large = large;
+            this.StrawberryIcon = strawberryIcon;
         }
 
         private static string _chapterOptionRBHPos = "ReallyBigHelper_ChapterOptionRBHPos";

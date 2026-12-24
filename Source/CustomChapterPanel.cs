@@ -25,6 +25,7 @@ public class CustomChapterPanel {
         IL.Celeste.OuiChapterPanel.Option.Render += OptionColorMixin;
         IL.Celeste.OuiChapterPanel.Render += RenderMixin;
         IL.Celeste.Maddy3D.SetRunAnim += TextureMixin;
+        IL.Celeste.StrawberriesCounter.Render += StrawberryTexMixin;
 
         Hooks.Add(new ILHook(
             typeof(OuiChapterPanel).GetMethod("orig_Update", BindingFlags.Public | BindingFlags.Instance),
@@ -40,6 +41,7 @@ public class CustomChapterPanel {
         IL.Celeste.OuiChapterPanel.Option.Render -= OptionColorMixin;
         IL.Celeste.OuiChapterPanel.Render -= RenderMixin;
         IL.Celeste.Maddy3D.SetRunAnim -= TextureMixin;
+        IL.Celeste.StrawberriesCounter.Render -= StrawberryTexMixin;
 
         foreach(var hook in Hooks) hook.Dispose();
     }
@@ -588,6 +590,28 @@ public class CustomChapterPanel {
         }
     
         return false;
+    }
+
+    private static void StrawberryTexMixin(ILContext ctx) {
+	    var cursor = new ILCursor(ctx);
+	    
+	    //stloc.s      id
+	    cursor.GotoNext(MoveType.After, instr => instr.MatchStloc(8));
+	    cursor.EmitLdloc(8);
+	    cursor.EmitLdarg0();
+	    cursor.EmitDelegate(CustomStrawberry);
+	    cursor.EmitStloc(8);
+    }
+
+    private static string CustomStrawberry(string orig, StrawberriesCounter self) {
+	    if (!(self.Entity is OuiChapterPanel)) return orig;
+	    var panel = self.Entity as OuiChapterPanel;
+
+	    if (IsCustom(panel.options[panel.option], out var pos)) {
+		    return pos.StrawberryIcon;
+	    }
+
+	    return orig;
     }
     
     private static MTexture ReskinCard(MTexture orig, OuiChapterPanel self, bool top) {
