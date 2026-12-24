@@ -1,7 +1,9 @@
 - DLL: bin/ReallyBigHelper.dll
   Name: ReallyBigHelper
-  Version: 0.14.0
+  Version: 1.1.3
   Dependencies:
+    - Name: Everest
+      Version: 1.6722.0
     - Name: EverestCore
       Version: 1.5421.0
   OptionalDependencies:
@@ -11,3 +13,5 @@
       Version: 0.1.4
     - Name: PlatinumStrawberry
       Version: 1.1.1.0
+    - Name: minecirehelper
+      Version: 1.0.0

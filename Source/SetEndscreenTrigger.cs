@@ -52,9 +52,9 @@ public class SetEndscreenTrigger : Trigger {
     private static MapMetaCompleteScreen getCompleteScreen(LevelExit self) {
         var customEndScreen = ReallyBigHelperModule.Session.currentEndscreen;
         if (!ReallyBigHelperModule.chapterData.TryGetValue(self.session.Area.SID, out var meta) ||
-            (int) self.session.Area.Mode >= meta.Length || customEndScreen == null) return null;
+            customEndScreen == null) return null;
 
-        return meta[(int)self.session.Area.Mode].GetCompleteScreen(customEndScreen);
+        return meta.GetCompleteScreen(customEndScreen);
     }
 
     private static string[] getCustomMusicMaybe(string[] orig, LevelExit self) {

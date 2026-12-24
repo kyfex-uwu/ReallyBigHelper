@@ -14,7 +14,7 @@ public class ReallyBigHelperModule : EverestModule {
     public override Type SessionType => typeof(ReallyBigHelperSession);
     public static ReallyBigHelperSession Session => (ReallyBigHelperSession)Instance._Session;
     
-    public static Dictionary<string, ChapterMeta[]> chapterData = new();
+    public static Dictionary<string, ChapterMeta> chapterData = new();
 
     public ReallyBigHelperModule() {
         Instance = this;
@@ -31,7 +31,7 @@ public class ReallyBigHelperModule : EverestModule {
 
     private static List<Hook> hooks = new();
     public override void Load() {
-        CustomCheckpointOption.Load();
+        // CustomCheckpointOption.Load();
         CustomChapterPanel.Load();
         MountainModelExtensions.Load();
         ShowHideChapterBerriesTrigger.Load();
@@ -46,13 +46,14 @@ public class ReallyBigHelperModule : EverestModule {
             typeof(Strawberry).GetMethod("orig_OnCollect", BindingFlags.Public | BindingFlags.Instance),
             collectGolden));
         
-        if(hasCollabUtils2) CollabUtilsCompat.Load();
+        if (hasCollabUtils2) CollabUtilsCompat.Load();
         if (hasMultiheart) MHHFeatures.Load();
-        if(hasPlatinum) PlatinumCompat.Load();
+        if (hasPlatinum) PlatinumCompat.Load();
+        if (hasMinecire) MinecireCompat.Load();
     }
 
     public override void Unload() {
-        CustomCheckpointOption.Unload();
+        // CustomCheckpointOption.Unload();
         CustomChapterPanel.Unload();
         MountainModelExtensions.Unload();
         ShowHideChapterBerriesTrigger.Unload();
@@ -97,10 +98,8 @@ public class ReallyBigHelperModule : EverestModule {
             var found = false;
             foreach (var area in AreaData.Areas) {
                 for(int i=0;i<area.Mode.Length;i++) {
-                    if (areaModePath == area.Mode[i]?.Path) {
-                        if (!chapterData.ContainsKey(area.SID))
-                            chapterData.Add(area.SID, new ChapterMeta[area.Mode.Length]);
-                        chapterData[area.SID][i] = result;
+                    if (areaModePath == area.Mode[0].Path) {
+                        chapterData[area.SID] = result;
                         found = true;
                         break;
                     }
@@ -146,7 +145,7 @@ public class ReallyBigHelperModule : EverestModule {
             }
             AssetReloadHelper.Do($"{Dialog.Clean("ReallyBigHelper_ReloadMetadata")}", () => {
                 processMeta(next, next.PathVirtual);
-                CustomChapterPanel.positions.Clear();
+                // CustomChapterPanel.positions.Clear();
             });
         }
     }
@@ -182,6 +181,7 @@ public class ReallyBigHelperModule : EverestModule {
         if (self.Golden) {
             SaveData.getAreaData(self.SceneAs<Level>().Session.Area.SID).addBerry(
                 (hasCollabUtils2 ? CollabUtilsCompat.getBerryType(self) : null) ??
+                (hasMinecire ? MinecireCompat.getBerryType(self) : null) ??
                 ReallyBigHelperSaveData.SpecialBerryType.GOLD,
                 Session.currentCheckpoint);
         }else if (self.Moon) {
@@ -202,6 +202,10 @@ public class ReallyBigHelperModule : EverestModule {
     private static EverestModuleMetadata platinumDependency = new EverestModuleMetadata { Name = "PlatinumStrawberry", Version = new Version(1,1,1,0)};
     public static bool hasPlatinum{
         get{ return Everest.Loader.DependencyLoaded(platinumDependency); }
+    }
+    private static EverestModuleMetadata minecireDependency = new EverestModuleMetadata { Name = "minecirehelper", Version = new Version(1,0,0)};
+    public static bool hasMinecire{
+        get{ return Everest.Loader.DependencyLoaded(minecireDependency); }
     }
 
     private static bool? _hasMultiHeartCached = null;

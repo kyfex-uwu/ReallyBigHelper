@@ -35,6 +35,9 @@
         <Reference Include="CelesteNet.Client">
             <HintPath>..\deps\PlatinumStrawberry.dll</HintPath>
         </Reference>
+        <Reference Include="CelesteNet.Client">
+            <HintPath>..\deps\Minecire Helper.dll</HintPath>
+        </Reference>
         
     </ItemGroup>
 

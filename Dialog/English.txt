@@ -1,1 +1,1 @@
-ReallyBigHelper_ReloadMetadata=Reloading chapter select metadata
+ReallyBigHelper_ReloadMetadata=Reloading ReallyBig metadata
