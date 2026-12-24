@@ -193,7 +193,7 @@ public class CheckpointMetadata {
     private MTexture _deathIcon = GFX.Gui["collectables/skullBlue"];//todo: set based on a, b, or c side
     public string DeathIcon {
         set {
-            var path = "areaselect/ReallyBigHelper/deathIcons/" + value;
+            var path = "collectables/ReallyBigHelper/" + value;
             if (value.StartsWith("/")) {
                 switch (value.Substring(1)) {
                     case "a":
