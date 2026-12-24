@@ -9,7 +9,7 @@ public class ReallyBigHelperSaveData : EverestModuleSaveData{
 		PLATINUM,
 		GOLD,
 		SILVER,
-		// BRONZE,
+		BRONZE,
 		//diamond
 		//grabless b&b
 		//speed berry
@@ -24,6 +24,8 @@ public class ReallyBigHelperSaveData : EverestModuleSaveData{
 			return SpecialBerryType.PLATINUM;
 		}else if (val.Contains("moon")) {
 			return SpecialBerryType.MOONBERRY;
+		}else if (val.Contains("bronze")) {
+			return SpecialBerryType.BRONZE;
 		}
 
 		return null;

@@ -46,9 +46,10 @@ public class ReallyBigHelperModule : EverestModule {
             typeof(Strawberry).GetMethod("orig_OnCollect", BindingFlags.Public | BindingFlags.Instance),
             collectGolden));
         
-        if(hasCollabUtils2) CollabUtilsCompat.Load();
+        if (hasCollabUtils2) CollabUtilsCompat.Load();
         if (hasMultiheart) MHHFeatures.Load();
-        if(hasPlatinum) PlatinumCompat.Load();
+        if (hasPlatinum) PlatinumCompat.Load();
+        if (hasMinecire) MinecireCompat.Load();
     }
 
     public override void Unload() {
@@ -180,6 +181,7 @@ public class ReallyBigHelperModule : EverestModule {
         if (self.Golden) {
             SaveData.getAreaData(self.SceneAs<Level>().Session.Area.SID).addBerry(
                 (hasCollabUtils2 ? CollabUtilsCompat.getBerryType(self) : null) ??
+                (hasMinecire ? MinecireCompat.getBerryType(self) : null) ??
                 ReallyBigHelperSaveData.SpecialBerryType.GOLD,
                 Session.currentCheckpoint);
         }else if (self.Moon) {
@@ -200,6 +202,10 @@ public class ReallyBigHelperModule : EverestModule {
     private static EverestModuleMetadata platinumDependency = new EverestModuleMetadata { Name = "PlatinumStrawberry", Version = new Version(1,1,1,0)};
     public static bool hasPlatinum{
         get{ return Everest.Loader.DependencyLoaded(platinumDependency); }
+    }
+    private static EverestModuleMetadata minecireDependency = new EverestModuleMetadata { Name = "minecirehelper", Version = new Version(1,0,0)};
+    public static bool hasMinecire{
+        get{ return Everest.Loader.DependencyLoaded(minecireDependency); }
     }
 
     private static bool? _hasMultiHeartCached = null;
