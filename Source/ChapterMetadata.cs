@@ -119,9 +119,15 @@ public class CheckpointMetadata {
         get => this._Cleaned;
     }
     private static readonly double DarkenFactor = 0.4;
-    
-    public List<CheckpointMetadata> Chapters = new();
-    public int ChapterId = -1;
+
+    public List<CheckpointMetadata> Chapters{
+        set => Checkpoints = value;
+    }
+    public List<CheckpointMetadata> Checkpoints = new();
+    public int CheckpointId = -1;
+    public int ChapterId {
+        set => CheckpointId = value;
+    }
     public string DialogKey;
     public MapMetaMountain Mountain;
 
@@ -268,11 +274,11 @@ public class CheckpointMetadata {
     public string ToString(int depth) {
         var depthStr = new string(' ', depth * 2);
         var chaptersStr = "";
-        foreach (var chapter in this.Chapters) chaptersStr += $"\n{chapter.ToString(depth + 1)}";
+        foreach (var chapter in this.Checkpoints) chaptersStr += $"\n{chapter.ToString(depth + 1)}";
 
         return
             $"{depthStr}---\n{depthStr}tabColor={this.TabColor}\n{depthStr}iconColor={this.IconColor
-            }\n{depthStr}icon={this._icon.AtlasPath}\n{depthStr}tab={this.TabTexture}\n{depthStr}id=${this.ChapterId
+            }\n{depthStr}icon={this._icon.AtlasPath}\n{depthStr}tab={this.TabTexture}\n{depthStr}id=${this.CheckpointId
             }\n{depthStr}text={this.DialogKey}\n{depthStr}Chapters:{chaptersStr}";
     }
 
@@ -298,11 +304,11 @@ public class CheckpointMetadata {
             color.Substring(6);
     }
     public RBHPos Cleanup(ChapterMeta root) {
-        if (this.Chapters == null) this.Chapters = new();
+        if (this.Checkpoints == null) this.Checkpoints = new();
         
         if (this._icon == null) {
-            if (this.Chapters.Count == 0) {
-                if (this.ChapterId == 0)
+            if (this.Checkpoints.Count == 0) {
+                if (this.CheckpointId == 0)
                     this.Icon = "startpoint";
                 else
                     this.Icon = "checkpoint";
@@ -327,9 +333,9 @@ public class CheckpointMetadata {
         this.IconColor ??= Darken(this.TabColor);
         this.TabTexture ??= "chevron";
 
-        if (this.Chapters.Count > 0) this.ChapterId = -1;
+        if (this.Checkpoints.Count > 0) this.CheckpointId = -1;
 
-        foreach (var chapter in this.Chapters) chapter.Cleanup(root);
+        foreach (var chapter in this.Checkpoints) chapter.Cleanup(root);
         foreach(PanelStyle style in this.PanelColor) {
             style.Texture ??= style.GetBerry() switch {
                 ReallyBigHelperSaveData.SpecialBerryType.SILVER => "CollabUtils2/chapterCard/card_silver",
@@ -350,14 +356,14 @@ public class CheckpointMetadata {
         this.Cleaned = new RBHPos(
             Calc.HexToColor(this.TabColor ?? ""), Calc.HexToColor(this.IconColor ?? ""),
             GFX.Gui["areaselect/ReallyBigHelper/tabs/" + this.TabTexture], this._icon,
-            this.ChapterId, this.DialogKey, this._displayType,
-            new List<RBHPos>(this.Chapters.Select(metadata => metadata.Cleaned)),
+            this.CheckpointId, this.DialogKey, this._displayType,
+            new List<RBHPos>(this.Checkpoints.Select(metadata => metadata.Cleaned)),
             this.Mountain, this.MhhHeartId,
             this.SpecialBerries, this.HeartTexture,
             this.ShowHeartWhen ?? "heart", this.PanelColor,
             this._deathIcon, this.ShowChapterWhen,
             this.Large);
-        foreach (var chapter in this.Chapters) chapter.GiveParent(this.Cleaned);
+        foreach (var chapter in this.Checkpoints) chapter.GiveParent(this.Cleaned);
 
         return this.Cleaned;
     }
