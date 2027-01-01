@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Celeste.Mod.ReallyBigHelper;
 
-public class ReallyBigHelperSaveData : EverestModuleSaveData{
+public class ReallyBigHelperSaveData : EverestModuleSaveData {
 	public enum SpecialBerryType {
 		MOONBERRY,
 		
