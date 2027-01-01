@@ -10,6 +10,7 @@ using Mono.Cecil.Cil;
 using Monocle;
 using MonoMod.Cil;
 using MonoMod.RuntimeDetour;
+using MonoMod.Utils;
 
 namespace Celeste.Mod.ReallyBigHelper;
 
@@ -33,8 +34,11 @@ public class CustomChapterPanel {
         Hooks.Add(new ILHook(
             typeof(OuiChapterPanel).GetMethod("orig_DrawCheckpoint", BindingFlags.NonPublic | BindingFlags.Instance),
             DrawCheckpointMixin));
+        Hooks.Add(new ILHook(
+            typeof(OuiChapterPanel).GetMethod("IncrementStats", BindingFlags.Public | BindingFlags.Instance).GetStateMachineTarget(),
+            IncrementStatsMixin
+        ));
     }
-
     public static void Unload() {
         On.Celeste.OuiChapterPanel.SwapRoutine -= SwapMixin;
         IL.Celeste.OuiChapterPanel.Reset -= ResetMixin;
@@ -126,6 +130,20 @@ public class CustomChapterPanel {
 	    self.Focused = true;
 	    self.resizing = false;
 	    _verticalSwapping = false;
+    }
+
+    private static void IncrementStatsMixin(ILContext il)
+    {
+        ILCursor c = new ILCursor(il);
+        c.GotoNext(MoveType.After, i => i.MatchLdfld<AreaModeStats>("Completed"));
+        c.Emit(OpCodes.Ldarg_0);
+        c.Emit(OpCodes.Ldfld, typeof(OuiChapterPanel).GetNestedTypes(BindingFlags.NonPublic).First(t => t.Name.StartsWith("<IncrementStats>")).GetField("<>4__this"));
+        c.EmitDelegate(ForceStatsIncrement);
+    }
+    
+    private static bool ForceStatsIncrement(bool complete, OuiChapterPanel self)
+    {
+        return complete || IsCustom(self); // If we don't do this the stats will show but not increment
     }
 
     private static IEnumerator SwapMixin(On.Celeste.OuiChapterPanel.orig_SwapRoutine orig, OuiChapterPanel self) {
@@ -569,9 +587,12 @@ public class CustomChapterPanel {
                 self.strawberries.Amount = berryCount;
                 self.strawberries.OutOf = berries.Length;
                 self.deaths.icon = position.DeathIcon;
-                self.deaths.Amount = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID)
-                    .getDeaths(position.allIds().ToList().FindAll(id => id>=0));
-                self.deaths.flashTimer = 0;
+                
+                if(position.parent.parent != null || self.DisplayedStats == self.RealStats) { // If it's null this is the top checkpoint icon which should have death increment
+                    self.deaths.Amount = ReallyBigHelperModule.SaveData.getAreaData(self.Area.SID)
+                        .getDeaths(position.allIds().ToList().FindAll(id => id>=0));
+                    self.deaths.flashTimer = 0;
+                }
                 self.Components.Render();
         
                 break;
